@@ -16,4 +16,5 @@ public interface UsuarioOutputPort {
     // Permite rastrear si un empleado intenta suplantar un rol usando un correo alternativo
     // =========================================================================
     Optional<Usuario> buscarPorNombre(String nombre);
+    Optional<Rol> buscarRolPorId(Long id);
 }

@@ -19,8 +19,12 @@ public class MySQLUsuarioAdapter implements UsuarioOutputPort {
 
     @Override
     public Usuario guardarUsuario(Usuario usuario) {
-        RolEntity rolEntity = rolRepository.findByNombreRol(usuario.getRol().getNombreRol())
-                .orElseThrow(() -> new RuntimeException("Error: El rol relacional no existe en MySQL."));
+        // =========================================================================
+        // CORREGIDO: Buscamos el rol relacional en MySQL por su ID de llave primaria
+        // Esto permite que el mapeo sea 100% compatible con tu payload de React.
+        // =========================================================================
+        RolEntity rolEntity = rolRepository.findById(usuario.getRol().getId())
+                .orElseThrow(() -> new RuntimeException("Error relacional: El ID de rol solicitado no existe en la base de datos MySQL."));
 
         UsuarioEntity entity = UsuarioEntity.builder()
                 .id(usuario.getId())
@@ -46,11 +50,17 @@ public class MySQLUsuarioAdapter implements UsuarioOutputPort {
     }
 
     // =========================================================================
-    // IMPLEMENTACIÓN DEL PUERTO PARA EL CANDADO CONTRA EL FRAUDE DE ROLES
+    // CORREGIDO: Implementación del nuevo puerto obligatorio para buscar roles por ID
+    // Resuelve el contrato de firma y descongela la compilación de Maven.
     // =========================================================================
     @Override
+    public Optional<Rol> buscarRolPorId(Long id) {
+        return rolRepository.findById(id)
+                .map(entity -> new Rol(entity.getId(), entity.getNombreRol()));
+    }
+
+    @Override
     public Optional<Usuario> buscarPorNombre(String nombre) {
-        // Busca en la base de datos relacional y realiza el mapeo seguro al dominio
         return usuarioRepository.findByNombre(nombre).map(this::mapearADominio);
     }
 

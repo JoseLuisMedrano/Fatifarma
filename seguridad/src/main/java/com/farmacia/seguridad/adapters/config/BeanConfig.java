@@ -2,10 +2,9 @@ package com.farmacia.seguridad.adapters.config;
 
 import com.farmacia.seguridad.domain.service.AuthUseCase;
 import com.farmacia.seguridad.ports.in.SeguridadInputPort;
-import com.farmacia.seguridad.ports.out.PasswordEncoderOutputPort;
-import com.farmacia.seguridad.ports.out.TokenOutputPort;
-import com.farmacia.seguridad.ports.out.UsuarioOutputPort;
-import com.farmacia.seguridad.ports.out.NotificacionesClientPort; // <-- VERIFICA ESTE IMPORT OBLIGATORIO
+import com.farmacia.seguridad.ports.out.*;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,12 +12,22 @@ import org.springframework.context.annotation.Configuration;
 public class BeanConfig {
 
     @Bean
-    public SeguridadInputPort authUseCase(UsuarioOutputPort usuarioOutputPort,
-                                          TokenOutputPort tokenOutputPort,
-                                          PasswordEncoderOutputPort passwordEncoderOutputPort,
-                                          NotificacionesClientPort notificacionesClientPort) { // <-- AGREGADO AQUÍ
+    public SeguridadInputPort authUseCase(
+            UsuarioOutputPort usuarioOutputPort,
+            TokenOutputPort tokenOutputPort,
+            PasswordEncoderOutputPort passwordEncoderOutputPort,
+            NotificacionesClientPort notificacionesClientPort,
+            CodigoRecuperacionOutputPort codigoRecuperacionOutputPort,
+            @Value("${fatifarma.auth.exponer-codigo-recuperacion:false}")
+            boolean exponerCodigoEnRespuesta) {
 
-        // CORREGIDO: Se inyecta el cuarto argumento para cumplir con la firma del nuevo constructor
-        return new AuthUseCase(usuarioOutputPort, tokenOutputPort, passwordEncoderOutputPort, notificacionesClientPort);
+        return new AuthUseCase(
+                usuarioOutputPort,
+                tokenOutputPort,
+                passwordEncoderOutputPort,
+                notificacionesClientPort,
+                codigoRecuperacionOutputPort,
+                exponerCodigoEnRespuesta
+        );
     }
 }
