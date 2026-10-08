@@ -33,4 +33,8 @@ public class DetalleVentaEntity {
     @Column(name = "unidades_por_presentacion")
     private Integer unidadesPorPresentacion;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "venta_id", nullable = false)
+    private VentaEntity venta;
+
 }

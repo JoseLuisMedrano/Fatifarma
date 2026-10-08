@@ -5,6 +5,7 @@ import com.farmacia.fatifarma.seguridad.domain.model.Usuario;
 import com.farmacia.fatifarma.venta.domain.model.*;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 
 public class Ventasmapper {
@@ -73,20 +74,25 @@ public class Ventasmapper {
 
         // Mapear la lista de Detalles del carrito
         if (domain.getDetalles() != null) {
-            entity.setDetalles(domain.getDetalles().stream()
-                    .map(d -> DetalleVentaEntity.builder()
-                            .id(d.getId())
-                            .loteId(d.getLoteId())
-                            .productoNombre(d.getProductoNombre())
-                            .cantidad(d.getCantidad())
-                            .precioUnitario(d.getPrecioUnitario())
-                            .presentacionVenta(d.getPresentacionVenta())
-                            .unidadesPorPresentacion(d.getUnidadesPorPresentacion())
-                            .build())
-                    .collect(Collectors.toList()));
+
+    List<DetalleVentaEntity> detallesEntity = domain.getDetalles().stream()
+            .map(d -> DetalleVentaEntity.builder()
+                    .id(d.getId())
+                    .loteId(d.getLoteId())
+                    .productoNombre(d.getProductoNombre())
+                    .cantidad(d.getCantidad())
+                    .precioUnitario(d.getPrecioUnitario())
+                    .presentacionVenta(d.getPresentacionVenta())
+                    .unidadesPorPresentacion(d.getUnidadesPorPresentacion())
+                    .venta(entity)
+                    .build())
+            .collect(Collectors.toList());
+
+    entity.setDetalles(detallesEntity);
+
         } else {
             entity.setDetalles(new ArrayList<>());
-        }
+       }
 
         return entity;
     }

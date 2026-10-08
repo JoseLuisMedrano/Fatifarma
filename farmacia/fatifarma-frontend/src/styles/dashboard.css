@@ -479,3 +479,509 @@
 @media (max-width: 900px) { .report-filter-bar { align-items: stretch; }.report-date-field { flex: 1 1 180px; }.report-presentation-control { flex: 1 1 100%; padding: 10px 0 0; border-left: 0; border-top: 1px solid #dce6eb; }.report-apply-button { flex: 1 1 100%; margin-left: 0; } }
 @media (max-width: 560px) { .inventory-metrics-grid, .alerts-summary-grid { grid-template-columns: 1fr; }.summary-stat-grid, .status-summary { grid-template-columns: 1fr; }.home-product-row, .mini-catalog-list > div { grid-template-columns: 1fr; }.inventory-product-form, .provider-quick-form { grid-template-columns: 1fr; }.inventory-workflow-guide { align-items: flex-start; flex-direction: column; }.workflow-steps { width: 100%; justify-content: space-between; gap: 5px; }.workflow-steps i { display: none; }.dashboard-top-header { padding: 14px !important; }.header-date { display: none; }.user-profile-badge { padding-left: 0; border-left: 0; }.inventory-module-heading { align-items: flex-start; flex-direction: column; gap: 12px; }.inventory-edit-picker label { align-items: stretch; flex-direction: column; gap: 7px; }.inventory-edit-picker select { width: 100%; }.detail-alert-card { grid-template-columns: 30px minmax(0, 1fr); }.alert-card-status { grid-column: 2; text-align: left; }.dashboard-alert-toast-stack { right: 10px; bottom: 10px; width: calc(100vw - 20px); max-height: 52vh; }.dashboard-alert-toast { grid-template-columns: 28px minmax(0, 1fr); gap: 8px; padding: 10px; }.toast-alert-icon { width: 26px; height: 26px; font-size: 16px; }.toast-alert-actions { grid-column: 2; justify-self: end; } }
 @media (max-width: 560px) { .report-filter-bar { gap: 9px; padding: 11px; }.report-date-field { min-width: calc(50% - 5px); }.report-chart-heading { align-items: flex-start; flex-direction: column; }.report-period-switch { align-self: stretch; justify-content: space-between; }.report-period-switch button { flex: 1; }.report-chart-canvas { height: 220px; } }
+
+/* =========================================================
+   MÓDULO DE VENTAS - FATIFARMA
+   ========================================================= */
+
+.sales-dashboard {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+/* ===== TARJETAS SUPERIORES ===== */
+
+.sales-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sales-kpi {
+  min-height: 82px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 15px;
+  border: 1px solid rgba(20, 53, 77, 0.12);
+  border-radius: 5px;
+  box-sizing: border-box;
+  color: #17374d;
+}
+
+.sales-kpi > span {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  font-size: 23px;
+  font-weight: 900;
+}
+
+.sales-kpi > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sales-kpi small {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sales-kpi strong {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.sales-kpi em {
+  font-size: 10px;
+  font-style: normal;
+  opacity: 0.75;
+}
+
+.sales-kpi-stock {
+  background: #c8f0fa;
+}
+
+.sales-kpi-lots {
+  background: #b3e4ef;
+}
+
+.sales-kpi-expiry {
+  background: #ffd64d;
+}
+
+.sales-kpi-low {
+  background: #ff7478;
+}
+
+/* ===== DISTRIBUCIÓN PRINCIPAL ===== */
+
+.sales-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(350px, 0.85fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.sales-entry-column,
+.sales-side-column {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ===== FORMULARIO DE VENTA ===== */
+
+.sale-form-panel {
+  padding: 16px !important;
+}
+
+.sale-user-label {
+  color: #526e7e;
+  background: #edf5f8;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sale-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e9ee;
+}
+
+.sale-form-grid label,
+.sale-customer-grid label,
+.sale-prescription-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: #405c70;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sale-form-grid input,
+.sale-form-grid select,
+.sale-customer-grid input,
+.sale-customer-grid select,
+.sale-prescription-grid input,
+.sale-prescription-grid select {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid #cbd9e2;
+  border-radius: 4px;
+  box-sizing: border-box;
+  background: #fbfdfe;
+  color: #203b50;
+  font: inherit;
+  font-size: 12px;
+}
+
+.sale-form-grid input:focus,
+.sale-form-grid select:focus,
+.sale-customer-grid input:focus,
+.sale-customer-grid select:focus,
+.sale-prescription-grid input:focus,
+.sale-prescription-grid select:focus {
+  outline: 2px solid #b7e5f2;
+  border-color: #1689c3;
+}
+
+.sale-form-grid input:disabled,
+.sale-form-grid select:disabled {
+  color: #82939e;
+  background: #edf2f4;
+  cursor: not-allowed;
+}
+
+/* ===== STOCK DISPONIBLE ===== */
+
+.sale-stock-note {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: #e8f7ee;
+  color: #237650;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sale-stock-note.is-insufficient {
+  background: #fff0f0;
+  color: #a33639;
+}
+
+/* ===== CLIENTE ===== */
+
+.sale-customer-grid {
+  display: grid;
+  grid-template-columns: 0.7fr 1fr 1.5fr 0.8fr;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e9ee;
+}
+
+/* ===== RECETA ===== */
+
+.sale-prescription-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e4d59b;
+  border-radius: 5px;
+  background: #fffaf0;
+}
+
+.sale-section-label {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sale-section-label strong {
+  color: #29485c;
+  font-size: 14px;
+}
+
+/* ===== BOTONES Y TOTAL ===== */
+
+.sale-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e9ee;
+}
+
+.sale-form-actions > span {
+  margin-left: auto;
+  color: #405c70;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sale-form-actions > span strong {
+  color: #17384d;
+  font-size: 16px;
+}
+
+.sale-add-button,
+.sale-submit-button {
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sale-add-button {
+  color: #fff;
+  background: #7c63df;
+}
+
+.sale-submit-button {
+  color: #fff;
+  background: #1686c4;
+}
+
+.sale-add-button:hover:not(:disabled),
+.sale-submit-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(35, 61, 83, 0.16);
+}
+
+.sale-add-button:disabled,
+.sale-submit-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ===== MENSAJES ===== */
+
+.sale-feedback {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sale-feedback-error {
+  border: 1px solid #f0b9b9;
+  background: #fff3f3;
+  color: #a33e3e;
+}
+
+.sale-feedback-success {
+  border: 1px solid #b8dfca;
+  background: #e8f7ee;
+  color: #237650;
+}
+
+/* ===== CARRITO ===== */
+
+.sale-cart-panel {
+  min-width: 0;
+}
+
+.sale-cart-panel .table-scroll {
+  overflow-x: auto;
+  border: 1px solid #dce6eb;
+  border-radius: 5px;
+}
+
+.sale-cart-table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  color: #3d5668;
+  font-size: 11px;
+}
+
+.sale-cart-table th,
+.sale-cart-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #e3ebef;
+  text-align: left;
+}
+
+.sale-cart-table th {
+  background: #d8f1f7;
+  color: #405f72;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.sale-cart-table tbody tr:nth-child(even) td {
+  background: #f8fbfc;
+}
+
+.sale-cart-table tbody tr:hover td {
+  background: #eaf5f8;
+}
+
+.sale-cart-table td strong {
+  color: #183c52;
+}
+
+.sale-remove-button {
+  width: 27px;
+  height: 27px;
+  border: 0;
+  border-radius: 4px;
+  color: #a33639;
+  background: #ffdada;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+/* ===== RESUMEN DEL DÍA ===== */
+
+.sale-day-summary {
+  min-width: 0;
+}
+
+.sale-day-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e9ee;
+}
+
+.sale-day-kpis > div {
+  min-height: 75px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+}
+
+.sale-day-kpis > div:nth-child(1) {
+  background: #c8f0fa;
+}
+
+.sale-day-kpis > div:nth-child(2) {
+  background: #d7f2df;
+}
+
+.sale-day-kpis > div:nth-child(3) {
+  background: #eef2f4;
+}
+
+.sale-day-kpis > div:nth-child(4) {
+  background: #e8e2ff;
+}
+
+.sale-day-kpis span {
+  color: #4d687b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.sale-day-kpis strong {
+  color: #17384d;
+  font-size: 17px;
+}
+
+/* ===== GRÁFICO DE VENTAS ===== */
+
+.sale-day-chart-panel {
+  min-height: 285px;
+}
+
+.sale-hour-chart {
+  height: 205px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 7px;
+  padding: 18px 10px 5px;
+  border-top: 1px solid #e2e9ee;
+  box-sizing: border-box;
+}
+
+.sale-hour-column {
+  height: 165px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.sale-hour-column > strong {
+  min-height: 14px;
+  color: #42586b;
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.sale-hour-column > span {
+  width: min(34px, 70%);
+  min-height: 0;
+  background: #1686c4;
+  border-radius: 3px 3px 0 0;
+  transition: height 0.25s ease;
+}
+
+.sale-hour-column > small {
+  color: #718695;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* ===== RESPONSIVE ===== */
+
+@media (max-width: 1200px) {
+  .sales-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sales-side-column {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .sales-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sale-customer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sale-prescription-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .sales-kpi-grid,
+  .sale-form-grid,
+  .sale-customer-grid,
+  .sale-prescription-grid,
+  .sales-side-column {
+    grid-template-columns: 1fr;
+  }
+
+  .sale-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sale-form-actions > span {
+    margin-left: 0;
+  }
+
+  .sale-add-button,
+  .sale-submit-button {
+    width: 100%;
+  }
+}

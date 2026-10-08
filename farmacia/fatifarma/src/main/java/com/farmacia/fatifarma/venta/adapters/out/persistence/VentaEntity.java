@@ -23,7 +23,7 @@ public class VentaEntity {
     @Column(name = "sucursal_id", nullable = false)
     private Long sucursalId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
     @JoinColumn(name = "cliente_id", nullable = false)
     private ClienteEntity cliente;
 
@@ -35,9 +35,13 @@ public class VentaEntity {
     @JoinColumn(name = "comprobante_id", nullable = false)
     private ComprobanteEntity comprobante;
 
-    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
-    @JoinColumn(name = "venta_id")
-    private List<DetalleVentaEntity> detalles;
+    @OneToMany(
+    mappedBy = "venta",
+    cascade = CascadeType.ALL,
+    fetch = FetchType.LAZY,
+    orphanRemoval = true
+)
+private List<DetalleVentaEntity> detalles;
 
     @Column(name = "tipo_venta", nullable = false, length = 50)
     private String tipoVenta;
