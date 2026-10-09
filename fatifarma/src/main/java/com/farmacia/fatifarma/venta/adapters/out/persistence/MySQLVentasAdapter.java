@@ -5,6 +5,10 @@ import com.farmacia.fatifarma.inventario.adapters.persistence.SpringDataLoteRepo
 import com.farmacia.fatifarma.inventario.adapters.persistence.SpringDataSucursalRepository;
 import com.farmacia.fatifarma.inventario.adapters.persistence.SucursalEntity;
 import com.farmacia.fatifarma.inventario.domain.model.Sucursal;
+import com.farmacia.fatifarma.seguridad.adapters.out.persistence.SpringDataUsuarioRepository;
+import com.farmacia.fatifarma.seguridad.adapters.out.persistence.UsuarioEntity;
+import com.farmacia.fatifarma.seguridad.domain.model.Rol;
+import com.farmacia.fatifarma.seguridad.domain.model.Usuario;
 import com.farmacia.fatifarma.venta.domain.model.Cliente;
 import com.farmacia.fatifarma.venta.domain.model.Comprobante;
 import com.farmacia.fatifarma.venta.domain.model.DetalleVenta;
@@ -30,6 +34,7 @@ public class MySQLVentasAdapter implements VentasOutputPort{
     private final SpringDataLoteRepository loteRepository;
     private final SpringDataMedicoRepository medicoRepository;
     private final SpringDataSucursalRepository sucursalRepository;
+    private final SpringDataUsuarioRepository usuarioRepository;
     private final EntityManager entityManager;
 
     // Inyección de dependencias por constructor obligatoria
@@ -38,12 +43,14 @@ public class MySQLVentasAdapter implements VentasOutputPort{
                               SpringDataLoteRepository loteRepository,
                               SpringDataMedicoRepository medicoRepository,
                               SpringDataSucursalRepository sucursalRepository,
+                              SpringDataUsuarioRepository usuarioRepository,
                               EntityManager entityManager) {
         this.springDataVentaRepository = springDataVentaRepository;
         this.clienteRepository = clienteRepository;
         this.loteRepository = loteRepository;
         this.medicoRepository = medicoRepository;
         this.sucursalRepository = sucursalRepository;
+        this.usuarioRepository = usuarioRepository;
         this.entityManager = entityManager;
     }
 
@@ -137,6 +144,30 @@ public class MySQLVentasAdapter implements VentasOutputPort{
         return venta;
     }
 
+    private Venta conUsuario(Venta venta) {
+        if (venta == null || venta.getUsuario() == null || venta.getUsuario().getId() == null) {
+            return venta;
+        }
+        if (venta.getUsuario().getEmail() != null && !venta.getUsuario().getEmail().isBlank()) {
+            return venta;
+        }
+        return usuarioRepository.findById(venta.getUsuario().getId())
+                .map(u -> {
+                    Usuario completo = new Usuario();
+                    completo.setId(u.getId());
+                    completo.setEmail(u.getEmail());
+                    completo.setNombre(u.getNombre());
+                    if (u.getRol() != null) {
+                        Rol rol = new Rol();
+                        rol.setNombrerol(u.getRol().getNombreRol());
+                        completo.setRol(rol);
+                    }
+                    venta.setUsuario(completo);
+                    return venta;
+                })
+                .orElse(venta);
+    }
+
     @Override
     @Transactional
     public Venta guardar(Venta venta) {
@@ -183,27 +214,27 @@ public class MySQLVentasAdapter implements VentasOutputPort{
         }
 
         // 5. Traducir de vuelta el resultado a un objeto Domain Puro para el UseCase
-        return conSucursal(Ventasmapper.toDomain(entityGuardada));
+        return conUsuario(conSucursal(Ventasmapper.toDomain(entityGuardada)));
     }
 
     @Override
     public Venta buscarPorId(Long id) {
         return springDataVentaRepository.findById(id)
-                .map(v -> conSucursal(Ventasmapper.toDomain(v)))
+                .map(v -> conUsuario(conSucursal(Ventasmapper.toDomain(v))))
                 .orElse(null);
     }
 
     @Override
     public List<Venta> obtenerTodas() {
         return springDataVentaRepository.findAll().stream()
-                .map(v -> conSucursal(Ventasmapper.toDomain(v)))
+                .map(v -> conUsuario(conSucursal(Ventasmapper.toDomain(v))))
                 .collect(Collectors.toList());
     }
 
     @Override
     public List<Venta> obtenerPorUsuario(Long usuarioId) {
         return springDataVentaRepository.findByUsuarioId(usuarioId).stream()
-                .map(v -> conSucursal(Ventasmapper.toDomain(v)))
+                .map(v -> conUsuario(conSucursal(Ventasmapper.toDomain(v))))
                 .collect(Collectors.toList());
     }
 
@@ -215,7 +246,7 @@ public class MySQLVentasAdapter implements VentasOutputPort{
             if (receta != null) {
                 receta.setRecetaFotocopiadaBase64(base64);
             }
-            return conSucursal(Ventasmapper.toDomain(springDataVentaRepository.save(entity)));
+            return conUsuario(conSucursal(Ventasmapper.toDomain(springDataVentaRepository.save(entity))));
         }).orElse(null);
     }
 }

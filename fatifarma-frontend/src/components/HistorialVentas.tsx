@@ -30,6 +30,7 @@ interface VentaHistorial {
   Total?: number;
   tipoVenta?: string;
   metodoPago?: string;
+  usuario?: { id?: number; rol?: { nombrerol?: string }; nombre?: string; email?: string };
   sucursal?: { id?: number; nombreSucursal?: string };
   cliente?: { tipoDocumento?: string; numeroDocumento?: string; nombreCompleto?: string };
   receta?: RecetaHistorial | null;
@@ -178,6 +179,7 @@ const HistorialVentas: React.FC = () => {
                 <th>Comprobante</th>
                 <th>Sucursal</th>
                 <th>Cliente</th>
+                <th>Usuario</th>
                 <th>Receta</th>
                 <th>Productos</th>
                 <th>Total</th>
@@ -198,6 +200,11 @@ const HistorialVentas: React.FC = () => {
                   <td>{venta.comprobante?.tipoComprobante || '—'}</td>
                   <td>{venta.sucursal?.nombreSucursal || '—'}</td>
                   <td>{venta.cliente?.nombreCompleto || '—'}</td>
+                  <td>
+                    <span className="historial-rol-pill">
+                      {venta.usuario?.rol?.nombrerol || '—'}
+                    </span>
+                  </td>
                   <td>
                     {venta.receta ? (
                       <div className="historial-receta-celda">

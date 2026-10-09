@@ -158,9 +158,7 @@ public class VentasUseCase implements VentasInputPort {
     @Override
     public List<Venta> listarHistorialVentas(Actor actor) {
         exigirActor(actor);
-        return actor.esPropietario()
-                ? ventasOutputPort.obtenerTodas()
-                : ventasOutputPort.obtenerPorUsuario(actor.getUsuarioId());
+        return ventasOutputPort.obtenerTodas();
     }
 
     @Override
