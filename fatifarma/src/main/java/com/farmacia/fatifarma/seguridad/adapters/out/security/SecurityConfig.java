@@ -68,6 +68,15 @@ public class SecurityConfig {
                                 "/api/auth/restablecer-clave"
                         ).permitAll()
 
+                        // Frontend React servido desde /static (debe ser publico para mostrar el login).
+                        // Solo entrega archivos estaticos; la API sigue protegida.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/", "/index.html", "/assets/**", "/favicon.ico", "/vite.svg",
+                                "/*.png", "/*.svg", "/*.ico", "/*.jpg", "/*.webp",
+                                "/{path:[^\\.]*}"
+                        ).permitAll()
+
                         // REGLAS DEL MÓDULO DE INVENTARIO
                         // Lectura: la técnica también necesita catálogo y existencias para
                         // despachar en caja. Lo que no puede es modificar el inventario.
