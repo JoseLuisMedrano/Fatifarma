@@ -1,0 +1,38 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: db_fatifarma_central
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./fatifarma
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/db_fatifarma_central?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      FATIFARMA_DB_PASSWORD: root
+      FATIFARMA_JWT_SECRET: Zk3vQ9tLw2XpR8nB5mYcH7dJf4sGa1UeKo6iVxTq0NzWlMbEyC9rAhPuDgS2jF8t
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./fatifarma-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
