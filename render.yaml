@@ -2,7 +2,7 @@ services:
     - type: web
     name: fatifarma-backend
     env: docker
-    dockerfilePath: ./fatifarma/Dockerfile
+    dockerfilePath: ./Dockerfile
     plan: free
     envVars:
             - key: SPRING_PROFILES_ACTIVE
@@ -21,23 +21,6 @@ services:
         fromDatabase:
           name: fatifarma-db
           property: password
-
-    - type: web
-    name: fatifarma-frontend
-    env: static
-    plan: free
-    buildCommand: cd fatifarma-frontend && npm install && npm run build
-    staticPublishPath: ./fatifarma-frontend/dist
-    routes:
-            - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-            - key: VITE_API_URL
-        fromService:
-          name: fatifarma-backend
-          type: web
-          property: host
 
 databases:
     - name: fatifarma-db
