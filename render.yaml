@@ -1,29 +1,29 @@
 services:
-    - type: web
+  - type: web
     name: fatifarma-backend
     env: docker
     dockerfilePath: ./Dockerfile
     plan: free
     envVars:
-            - key: SPRING_PROFILES_ACTIVE
+      - key: SPRING_PROFILES_ACTIVE
         value: prod
-            - key: FATIFARMA_JWT_SECRET
+      - key: FATIFARMA_JWT_SECRET
         sync: false
-            - key: SPRING_DATASOURCE_URL
+      - key: SPRING_DATASOURCE_URL
         fromDatabase:
           name: fatifarma-db
           property: connectionString
-            - key: SPRING_DATASOURCE_USERNAME
+      - key: SPRING_DATASOURCE_USERNAME
         fromDatabase:
           name: fatifarma-db
           property: user
-            - key: SPRING_DATASOURCE_PASSWORD
+      - key: SPRING_DATASOURCE_PASSWORD
         fromDatabase:
           name: fatifarma-db
           property: password
 
 databases:
-    - name: fatifarma-db
+  - name: fatifarma-db
     plan: free
     databaseName: db_fatifarma_central
     user: fatifarma_user
