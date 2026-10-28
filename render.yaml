@@ -1,7 +1,7 @@
 services:
   - type: web
     name: fatifarma-backend
-    runtime: docker
+    env: docker
     dockerfilePath: ./Dockerfile
     plan: free
     branch: main
@@ -9,8 +9,6 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
-      - key: PORT
-        value: 8080
       - key: FATIFARMA_JWT_SECRET
         sync: false
       - key: PGHOST
