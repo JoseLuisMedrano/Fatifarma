@@ -1,23 +1,35 @@
 services:
   - type: web
     name: fatifarma-backend
-    env: docker
+    runtime: docker
     dockerfilePath: ./Dockerfile
     plan: free
+    branch: main
+    healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
+      - key: PORT
+        value: 8080
       - key: FATIFARMA_JWT_SECRET
         sync: false
-      - key: SPRING_DATASOURCE_URL
+      - key: PGHOST
         fromDatabase:
           name: fatifarma-db
-          property: connectionString
-      - key: SPRING_DATASOURCE_USERNAME
+          property: host
+      - key: PGPORT
+        fromDatabase:
+          name: fatifarma-db
+          property: port
+      - key: PGDATABASE
+        fromDatabase:
+          name: fatifarma-db
+          property: database
+      - key: PGUSER
         fromDatabase:
           name: fatifarma-db
           property: user
-      - key: SPRING_DATASOURCE_PASSWORD
+      - key: PGPASSWORD
         fromDatabase:
           name: fatifarma-db
           property: password
