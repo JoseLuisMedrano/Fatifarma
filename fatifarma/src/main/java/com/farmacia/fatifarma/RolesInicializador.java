@@ -16,7 +16,7 @@ public class RolesInicializador implements CommandLineRunner {
     @Override
     public void run(String... args) {
         for (String rol : new String[]{"PROPIETARIO", "FARMACEUTICO", "TECNICA"}) {
-            jdbc.update("INSERT IGNORE INTO roles (nombre_rol) VALUES (?)", rol);
+            jdbc.update("INSERT INTO roles (nombre_rol) VALUES (?) ON CONFLICT (nombre_rol) DO NOTHING", rol);
         }
     }
 }

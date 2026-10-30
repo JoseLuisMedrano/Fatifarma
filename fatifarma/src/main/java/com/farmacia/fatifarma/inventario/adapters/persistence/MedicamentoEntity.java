@@ -4,14 +4,6 @@ import com.farmacia.fatifarma.inventario.domain.model.TipoMedicamento;
 import jakarta.persistence.*;
 import lombok.*;
 
-/**
- * Detalle farmaceutico de un producto. Todos los productos tienen esta fila
- * asociada: un producto sin fila significa que no es un medicamento y por lo
- * tanto no aplica clasificarlo como generico o de marca.
- *
- * El borrado en cascada replica el criterio ya usado por fk_lotes_producto:
- * al eliminarse el producto, su detalle farmaceutico no debe quedar huerfano.
- */
 @Entity
 @Table(
         name = "medicamentos",
@@ -37,8 +29,7 @@ public class MedicamentoEntity {
     private ProductoEntity producto;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "tipo", nullable = false,
-            columnDefinition = "enum('GENERICO','MARCA')")
+    @Column(name = "tipo", nullable = false, columnDefinition = "varchar(20)")
     private TipoMedicamento tipo;
 
     @Column(name = "laboratorio", nullable = false, length = 150)
