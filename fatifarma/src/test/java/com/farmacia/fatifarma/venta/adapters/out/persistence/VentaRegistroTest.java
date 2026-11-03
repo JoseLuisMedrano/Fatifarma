@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,8 +53,8 @@ class VentaRegistroTest {
 
         assertNotNull(venta.getId(), "La venta debe quedar registrada");
         assertEquals(1, venta.getDetalles().size());
-        // El total se calcula por presentacion vendida: cantidad x precio unitario
-        assertEquals(lote.getPrecioVenta(), venta.getTotal(), 0.001);
+        assertEquals(lote.getPrecioVenta().multiply(BigDecimal.valueOf(unidades)), venta.getTotal(),
+                "El total conserva precisión decimal al multiplicar precio por cantidad");
 
         entityManager.flush();
         entityManager.clear();
@@ -118,10 +119,10 @@ class VentaRegistroTest {
                 .detalles(List.of(DetalleVenta.builder()
                         .loteId(lote.getId())
                         .productoNombre(lote.getProducto().getNombre())
-                        .cantidad(1)
+                        .cantidad(unidades)
                         .precioUnitario(lote.getPrecioVenta())
                         .presentacionVenta("UNIDAD")
-                        .unidadesPorPresentacion(unidades)
+                        .unidadesPorPresentacion(1)
                         .build()))
                 .tipoVenta("SIN_RECETA")
                 .metodoPago("EFECTIVO")

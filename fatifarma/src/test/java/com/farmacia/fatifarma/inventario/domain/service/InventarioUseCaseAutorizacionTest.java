@@ -10,6 +10,7 @@ import com.farmacia.fatifarma.seguridad.domain.model.Actor;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +36,7 @@ class InventarioUseCaseAutorizacionTest {
         Lote lote = lote(1L, 2L);
         lote.setUsuarioRegistro("administrador");
         when(puerto.guardarLote(lote)).thenReturn(lote);
+        when(puerto.buscarProductoPorId(1L)).thenReturn(Optional.of(Producto.builder().id(1L).build()));
 
         InventarioUseCase caso = new InventarioUseCase(puerto);
         assertSame(lote, caso.ingresarLote(lote, FARMACEUTICO));
@@ -47,6 +49,7 @@ class InventarioUseCaseAutorizacionTest {
     void nadiePuedeMoverUnLoteAOtraSucursalSalvoElPropietario() {
         InventarioOutputPort puerto = mock(InventarioOutputPort.class);
         when(puerto.buscarLotePorId(5L)).thenReturn(Optional.of(lote(5L, 1L)));
+        when(puerto.buscarProductoPorId(1L)).thenReturn(Optional.of(Producto.builder().id(1L).build()));
         Lote solicitado = lote(5L, 2L);
 
         InventarioUseCase caso = new InventarioUseCase(puerto);
@@ -61,6 +64,7 @@ class InventarioUseCaseAutorizacionTest {
     void elPropietarioSiPuedeMoverElLoteDeSucursal() {
         InventarioOutputPort puerto = mock(InventarioOutputPort.class);
         when(puerto.buscarLotePorId(5L)).thenReturn(Optional.of(lote(5L, 1L)));
+        when(puerto.buscarProductoPorId(1L)).thenReturn(Optional.of(Producto.builder().id(1L).build()));
         Lote solicitado = lote(5L, 2L);
         when(puerto.guardarLote(solicitado)).thenReturn(solicitado);
 
@@ -72,7 +76,8 @@ class InventarioUseCaseAutorizacionTest {
         InventarioOutputPort puerto = mock(InventarioOutputPort.class);
         when(puerto.buscarLotePorId(5L)).thenReturn(Optional.of(lote(5L, 2L)));
         Lote solicitado = lote(5L, 2L);
-        solicitado.setPrecioVenta(15.0);
+        solicitado.setPrecioVenta(new BigDecimal("15.00"));
+        when(puerto.buscarProductoPorId(1L)).thenReturn(Optional.of(Producto.builder().id(1L).build()));
         when(puerto.guardarLote(solicitado)).thenReturn(solicitado);
 
         assertSame(solicitado, new InventarioUseCase(puerto).actualizarLote(solicitado, FARMACEUTICO));
@@ -95,7 +100,7 @@ class InventarioUseCaseAutorizacionTest {
                 .proveedor(Proveedor.builder().id(3L).build())
                 .codigoLote("LOTE-01")
                 .cantidad(5)
-                .precioVenta(10.0)
+                .precioVenta(new BigDecimal("10.00"))
                 .fechaVencimiento(LocalDate.now().plusYears(1))
                 .usuarioRegistro("farmaceutica@fatifarma.pe")
                 .build();

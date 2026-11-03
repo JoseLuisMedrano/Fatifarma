@@ -51,6 +51,17 @@ public class InventarioController {
         return ResponseEntity.ok(inventarioInputPort.listarSucursales());
     }
 
+    @PostMapping("/sucursales")
+    public ResponseEntity<?> registrarSucursal(@RequestBody Sucursal sucursal, Actor actor) {
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(inventarioInputPort.registrarSucursal(sucursal, actor));
+        } catch (AccesoDenegadoException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
     @GetMapping("/proveedores")
     public ResponseEntity<List<Proveedor>> obtenerProveedores() {
         return ResponseEntity.ok(inventarioInputPort.listarProveedores());

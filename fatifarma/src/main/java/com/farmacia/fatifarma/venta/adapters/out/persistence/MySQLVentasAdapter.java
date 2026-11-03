@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -28,6 +29,9 @@ import java.util.stream.Collectors;
 public class MySQLVentasAdapter implements VentasOutputPort{
     private static final String TIPO_BOLETA = "BOLETA";
     private static final String TIPO_FACTURA = "FACTURA";
+    private static final String PRESENTACION_UNIDAD = "UNIDAD";
+    private static final String PRESENTACION_BLISTER = "BLISTER";
+    private static final String PRESENTACION_CAJA = "CAJA";
 
     private final SpringDataVentaRepository springDataVentaRepository;
     private final SpringDataClienteRepository clienteRepository;
@@ -174,7 +178,16 @@ public class MySQLVentasAdapter implements VentasOutputPort{
         for (DetalleVenta detalle : venta.getDetalles()) {
             LoteEntity lote = loteRepository.findById(detalle.getLoteId())
                     .orElseThrow(() -> new IllegalArgumentException("El lote seleccionado ya no existe."));
-            int unidadesBase = Math.multiplyExact(detalle.getCantidad(), detalle.getUnidadesPorPresentacion());
+            Integer factorConfigurado = switch (detalle.getPresentacionVenta().toUpperCase()) {
+                case PRESENTACION_UNIDAD -> 1;
+                case PRESENTACION_BLISTER -> lote.getProducto().getUnidadesPorBlister();
+                case PRESENTACION_CAJA -> lote.getProducto().getUnidadesPorCaja();
+                default -> null;
+            };
+            if (factorConfigurado == null || !factorConfigurado.equals(detalle.getUnidadesPorPresentacion())) {
+                throw new IllegalArgumentException("La equivalencia de la presentación no coincide con la configurada en el medicamento.");
+            }
+            int unidadesBase = Math.multiplyExact(detalle.getCantidad(), factorConfigurado);
             if (lote.getSucursal() == null || !lote.getSucursal().getId().equals(venta.getSucursal().getId())) {
                 throw new IllegalArgumentException("El lote no pertenece a la sucursal seleccionada para la venta.");
             }
@@ -218,6 +231,20 @@ public class MySQLVentasAdapter implements VentasOutputPort{
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> precioPorPresentacion(Long loteId, String presentacion) {
+        return loteRepository.findById(loteId).flatMap(lote -> {
+            BigDecimal precio = switch (presentacion.toUpperCase()) {
+                case PRESENTACION_UNIDAD -> lote.getPrecioVenta();
+                case PRESENTACION_BLISTER -> lote.getPrecioBlister();
+                case PRESENTACION_CAJA -> lote.getPrecioCaja();
+                default -> null;
+            };
+            return Optional.ofNullable(precio);
+        });
+    }
+
+    @Override
     public Venta buscarPorId(Long id) {
         return springDataVentaRepository.findById(id)
                 .map(v -> conUsuario(conSucursal(Ventasmapper.toDomain(v))))
@@ -250,4 +277,3 @@ public class MySQLVentasAdapter implements VentasOutputPort{
         }).orElse(null);
     }
 }
-

@@ -2,6 +2,7 @@ package com.farmacia.fatifarma.venta.adapters.out.persistence;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 import lombok.*;
 
@@ -47,8 +48,8 @@ public class VentaEntity {
     @Column(name = "fecha_venta", nullable = false)
     private LocalDateTime fechaVenta;
 
-    @Column(nullable = false)
-    private Double total;
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal total;
 
     @Column(name="metodo_pago",nullable = false, length = 50)
     private String metodoPago;

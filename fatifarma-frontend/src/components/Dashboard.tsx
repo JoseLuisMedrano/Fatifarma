@@ -30,6 +30,8 @@ interface Lote {
   codigoLote?: string;
   cantidad?: number;
   precioVenta?: number;
+  precioBlister?: number;
+  precioCaja?: number;
   fechaVencimiento?: string;
   usuarioRegistro?: string;
   ubicacionAnaquel?: string;
@@ -54,6 +56,7 @@ interface VentaReporte {
 interface Categoria { id: number; nombreCategoria: string; }
 interface Sucursal { id: number; nombreSucursal: string; }
 interface Proveedor { id: number; razonsocial?: string; razonSocial?: string; ruc?: string; }
+interface UsuarioGestion { id: number; nombre: string; email: string; rol: string; }
 
 const fechaLocalInput = (date: Date) => {
   const year = date.getFullYear();
@@ -115,7 +118,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Estado para controlar la pestaña activa en el menú lateral responsive
   const [activeTab, setActiveTab] = useState<string>('inicio');
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [inventoryMode, setInventoryMode] = useState<'product' | 'lot'>('product');
+  const sucursalActivaKey = `fatifarma_sucursal_activa:${usuarioAutenticado.trim().toLowerCase()}`;
+  const [sucursalActivaId, setSucursalActivaId] = useState<number | null>(() => {
+    try {
+      const guardada = Number(localStorage.getItem(sucursalActivaKey));
+      return Number.isInteger(guardada) && guardada > 0 ? guardada : null;
+    } catch {
+      return null;
+    }
+  });
+  const [selectorSucursalAbierto, setSelectorSucursalAbierto] = useState(false);
+  const [modoSelectorSucursal, setModoSelectorSucursal] = useState<'usar' | 'crear'>('usar');
+  const [sucursalSeleccionada, setSucursalSeleccionada] = useState('');
+  const [nombreSucursalNueva, setNombreSucursalNueva] = useState('');
+  const [guardandoSucursal, setGuardandoSucursal] = useState(false);
+  const [errorSucursal, setErrorSucursal] = useState('');
   const alertasVistasKey = `fatifarma_alertas_vistas:${usuarioAutenticado.trim().toLowerCase()}`;
   const [alertasDescartadas, setAlertasDescartadas] = useState<string[]>(() => {
     try {
@@ -131,6 +150,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [sucursales, setSucursales] = useState<Sucursal[]>([]);
   const [proveedores, setProveedores] = useState<Proveedor[]>([]);
+  const [usuarios, setUsuarios] = useState<UsuarioGestion[]>([]);
+  const [cargandoUsuarios, setCargandoUsuarios] = useState(false);
+  const [errorUsuarios, setErrorUsuarios] = useState('');
+  const [mensajeUsuarios, setMensajeUsuarios] = useState('');
+  const [usuarioActualizando, setUsuarioActualizando] = useState<number | null>(null);
   const [ventasReporte, setVentasReporte] = useState<VentaReporte[]>([]);
   const [stockPorSucursalReporte, setStockPorSucursalReporte] = useState<Record<number, number>>({});
   const [cargandoReporte, setCargandoReporte] = useState(false);
@@ -155,30 +179,124 @@ export const Dashboard: React.FC<DashboardProps> = ({
   });
   const [categoriaNueva, setCategoriaNueva] = useState('');
   const [proveedorForm, setProveedorForm] = useState({ ruc: '', razonsocial: '', telefono: '', email: '' });
-  const [loteForm, setLoteForm] = useState({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', cantidad: '', precioVenta: '', fechaVencimiento: '', ubicacionAnaquel: '' });
+  const [loteForm, setLoteForm] = useState({ productoId: '', sucursalId: String(sucursalActivaId ?? ''), proveedorId: '', codigoLote: '', cantidad: '', precioVenta: '', precioBlister: '', precioCaja: '', fechaVencimiento: '', ubicacionAnaquel: '' });
 
-  const cargarInventario = async (mostrarCarga = true) => {
+  const cargarInventario = async (mostrarCarga = true, sucursalId = sucursalActivaId) => {
     if (mostrarCarga) {
       setCargandoInventario(true);
       setErrorInventario('');
     }
     try {
-      const [catalogo, existencias, categoriasResponse, sucursalesResponse, proveedoresResponse] = await Promise.all([
+      const [catalogo, categoriasResponse, sucursalesResponse, proveedoresResponse] = await Promise.all([
         axios.get<Producto[]>('/api/v1/inventario/consultar', { headers: inventoryHeaders() }),
-        axios.get<Lote[]>('/api/v1/inventario/lotes/1', { headers: inventoryHeaders() }),
         axios.get<Categoria[]>('/api/v1/inventario/categorias', { headers: inventoryHeaders() }),
         axios.get<Sucursal[]>('/api/v1/inventario/sucursales', { headers: inventoryHeaders() }),
         axios.get<Proveedor[]>('/api/v1/inventario/proveedores', { headers: inventoryHeaders() })
       ]);
+      const sucursalesDisponibles = sucursalesResponse.data || [];
+      const sucursalValida = sucursalId != null
+        && sucursalesDisponibles.some((sucursal) => sucursal.id === sucursalId);
+      const existencias = sucursalValida
+        ? await axios.get<Lote[]>(`/api/v1/inventario/lotes/${sucursalId}`, { headers: inventoryHeaders() })
+        : { data: [] as Lote[] };
+      if (sucursalId != null && !sucursalValida) {
+        setSucursalActivaId(null);
+        localStorage.removeItem(sucursalActivaKey);
+      }
       setProductos(catalogo.data || []);
       setLotes(existencias.data || []);
       setCategorias(categoriasResponse.data || []);
-      setSucursales(sucursalesResponse.data || []);
+      setSucursales(sucursalesDisponibles);
       setProveedores(proveedoresResponse.data || []);
+      return sucursalValida;
     } catch {
       setErrorInventario('No se pudo cargar el inventario. Intenta actualizar la vista.');
+      return null;
     } finally {
       if (mostrarCarga) setCargandoInventario(false);
+    }
+  };
+
+  const abrirSelectorSucursal = () => {
+    setSucursalSeleccionada(sucursalActivaId == null ? '' : String(sucursalActivaId));
+    setModoSelectorSucursal(sucursales.length > 0 ? 'usar' : 'crear');
+    setErrorSucursal('');
+    setSelectorSucursalAbierto(true);
+  };
+
+  const seleccionarSucursalActiva = async (id: number) => {
+    setSucursalActivaId(id);
+    localStorage.setItem(sucursalActivaKey, String(id));
+    setLoteEditando(null);
+    setLoteForm({ productoId: '', sucursalId: String(id), proveedorId: '', codigoLote: '', cantidad: '', precioVenta: '', precioBlister: '', precioCaja: '', fechaVencimiento: '', ubicacionAnaquel: '' });
+    setSelectorSucursalAbierto(false);
+    setMenuOpen(false);
+    await cargarInventario(true, id);
+  };
+
+  const crearSucursal = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const nombre = nombreSucursalNueva.trim();
+    if (!nombre) {
+      setErrorSucursal('Ingresa el nombre de la sucursal.');
+      return;
+    }
+    setGuardandoSucursal(true);
+    setErrorSucursal('');
+    try {
+      const response = await axios.post<Sucursal>(
+        '/api/v1/inventario/sucursales',
+        { nombreSucursal: nombre },
+        { headers: inventoryHeaders() }
+      );
+      setSucursales((actuales) => [...actuales, response.data]);
+      setNombreSucursalNueva('');
+      await seleccionarSucursalActiva(response.data.id);
+    } catch (error) {
+      setErrorSucursal(axios.isAxiosError(error)
+        ? (typeof error.response?.data === 'string' ? error.response.data : error.response?.data?.error) || 'No se pudo crear la sucursal.'
+        : 'No se pudo crear la sucursal.');
+    } finally {
+      setGuardandoSucursal(false);
+    }
+  };
+
+  const cargarUsuarios = async () => {
+    setCargandoUsuarios(true);
+    setErrorUsuarios('');
+    setMensajeUsuarios('');
+    try {
+      const response = await axios.get<UsuarioGestion[]>('/api/v1/usuarios');
+      setUsuarios(response.data || []);
+    } catch (error) {
+      setErrorUsuarios(axios.isAxiosError(error) && error.response?.status === 403
+        ? 'Solo un propietario puede administrar los roles.'
+        : 'No se pudo cargar la lista de usuarios.');
+    } finally {
+      setCargandoUsuarios(false);
+    }
+  };
+
+  const cambiarRolUsuario = async (usuario: UsuarioGestion, rol: string) => {
+    if (usuario.rol === rol) return;
+    setUsuarioActualizando(usuario.id);
+    setErrorUsuarios('');
+    setMensajeUsuarios('');
+    try {
+      const response = await axios.put<{ usuario: UsuarioGestion }>(
+        `/api/v1/usuarios/${usuario.id}/rol`,
+        { rol }
+      );
+      setUsuarios((actuales) => actuales.map((item) =>
+        item.id === usuario.id ? response.data.usuario : item
+      ));
+      setMensajeUsuarios(`${usuario.nombre}: rol actualizado. Debe iniciar sesión nuevamente.`);
+    } catch (error) {
+      setErrorUsuarios(axios.isAxiosError(error)
+        ? error.response?.data?.error || 'No se pudo actualizar el rol.'
+        : 'No se pudo actualizar el rol.');
+    } finally {
+      setUsuarioActualizando(null);
     }
   };
 
@@ -208,10 +326,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
   useEffect(() => {
     let activo = true;
     queueMicrotask(() => {
-      if (activo) void cargarInventario(false);
+    if (activo) void cargarInventario(true, sucursalActivaId);
     });
     return () => { activo = false; };
   }, []);
+
+  useEffect(() => {
+    if (!selectorSucursalAbierto || cargandoInventario) return;
+    setModoSelectorSucursal(sucursales.length > 0 ? 'usar' : 'crear');
+    if (sucursales.length > 0 && !sucursales.some((sucursal) => String(sucursal.id) === sucursalSeleccionada)) {
+      setSucursalSeleccionada(String(sucursalActivaId ?? sucursales[0].id));
+    }
+  }, [selectorSucursalAbierto, cargandoInventario, sucursales, sucursalSeleccionada, sucursalActivaId]);
+
+  const entrarInventario = async () => {
+    setActiveTab('inventario');
+    setMenuOpen(false);
+    if (sucursalActivaId == null) {
+      abrirSelectorSucursal();
+      return;
+    }
+    const sucursalValida = await cargarInventario(true, sucursalActivaId);
+    if (sucursalValida === false) abrirSelectorSucursal();
+  };
 
   const descartarAlerta = (id: string) => {
     setAlertasDescartadas((actuales) => {
@@ -265,6 +402,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
       codigoLote: lote.codigoLote || '',
       cantidad: String(lote.cantidad ?? ''),
       precioVenta: String(lote.precioVenta ?? ''),
+      precioBlister: String(lote.precioBlister ?? ''),
+      precioCaja: String(lote.precioCaja ?? ''),
       fechaVencimiento: lote.fechaVencimiento || '',
       ubicacionAnaquel: lote.ubicacionAnaquel || ''
     });
@@ -275,7 +414,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     setProductoEditando(null);
     setLoteEditando(null);
     setProductoForm({ nombre: '', categoriaId: '', formaFarmaceutica: '', presentacion: '', unidadInventario: '', unidadStock: '', unidadesPorBlister: '', unidadesPorCaja: '', stockMinimo: '0', fiscalizadoDigemid: false, registroSanitario: '', codigoMedicamento: '', tipoMedicamento: 'GENERICO', laboratorio: '' });
-    setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', cantidad: '', precioVenta: '', fechaVencimiento: '', ubicacionAnaquel: '' });
+    setLoteForm({ productoId: '', sucursalId: String(sucursalActivaId ?? ''), proveedorId: '', codigoLote: '', cantidad: '', precioVenta: '', precioBlister: '', precioCaja: '', fechaVencimiento: '', ubicacionAnaquel: '' });
     setMensajeProducto('');
   };
 
@@ -358,15 +497,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
     } catch (error: any) { setMensajeProducto(error.response?.data || 'No se pudo registrar el proveedor.'); }
   };
 
+  const productoLote = productos.find((producto) => String(producto.id) === loteForm.productoId);
+
   const registrarLote = async (event: React.FormEvent) => {
     event.preventDefault();
     setMensajeProducto('');
-    if (Object.values(loteForm).some((campo) => !campo.trim())) {
-      setMensajeProducto('Completa todos los campos del lote antes de guardar.');
+    if ([loteForm.productoId, loteForm.sucursalId, loteForm.proveedorId, loteForm.codigoLote, loteForm.cantidad, loteForm.precioVenta, loteForm.fechaVencimiento].some((campo) => !campo.trim())) {
+      setMensajeProducto('Completa los datos obligatorios del lote antes de guardar.');
       return;
     }
-    if (esNegativo(loteForm.cantidad) || esNegativo(loteForm.precioVenta)) {
-      setMensajeProducto('La cantidad y el precio de venta del lote no pueden ser negativos.');
+    if (productoLote?.unidadesPorBlister && !loteForm.precioBlister.trim()) {
+      setMensajeProducto('Configura el precio por blíster para este medicamento.');
+      return;
+    }
+    if (productoLote?.unidadesPorCaja && !loteForm.precioCaja.trim()) {
+      setMensajeProducto('Configura el precio por caja para este medicamento.');
+      return;
+    }
+    if ([loteForm.cantidad, loteForm.precioVenta, loteForm.precioBlister, loteForm.precioCaja].some(esNegativo)) {
+      setMensajeProducto('La cantidad y los precios del lote no pueden ser negativos.');
+      return;
+    }
+    if ([loteForm.precioVenta, loteForm.precioBlister, loteForm.precioCaja].some((precio) => precio.trim() && !/^\d+(\.\d{1,2})?$/.test(precio.trim()))) {
+      setMensajeProducto('Los precios deben tener como máximo dos decimales.');
       return;
     }
     try {
@@ -377,6 +530,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
         codigoLote: loteForm.codigoLote.trim(),
         cantidad: Number(loteForm.cantidad),
         precioVenta: Number(loteForm.precioVenta),
+        precioBlister: loteForm.precioBlister.trim() ? Number(loteForm.precioBlister) : null,
+        precioCaja: loteForm.precioCaja.trim() ? Number(loteForm.precioCaja) : null,
         fechaVencimiento: loteForm.fechaVencimiento,
         usuarioRegistro: loteEditando?.usuarioRegistro || usuarioAutenticado,
         ubicacionAnaquel: loteForm.ubicacionAnaquel.trim() || null
@@ -388,7 +543,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       }
       setMensajeProducto(loteEditando ? 'Lote actualizado correctamente.' : 'Lote registrado correctamente.');
       setLoteEditando(null);
-setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', cantidad: '', precioVenta: '', fechaVencimiento: '', ubicacionAnaquel: '' });
+      setLoteForm({ productoId: '', sucursalId: String(sucursalActivaId ?? ''), proveedorId: '', codigoLote: '', cantidad: '', precioVenta: '', precioBlister: '', precioCaja: '', fechaVencimiento: '', ubicacionAnaquel: '' });
       await cargarInventario();
     } catch (error: any) { setMensajeProducto(error.response?.data || 'No se pudo registrar el lote.'); }
   };
@@ -539,6 +694,7 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
     sucursal: sucursal.nombreSucursal,
     stock: stockPorSucursalReporte[sucursal.id] || 0
   }));
+  const sucursalActiva = sucursales.find((sucursal) => sucursal.id === sucursalActivaId) || null;
 
   return (
     <div className="dashboard-container">
@@ -560,7 +716,7 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
           </button>
           
           {(esPropietaria || esFarmaceutico) && (
-            <button className={`menu-nav-item ${activeTab === 'inventario' ? 'active-tab' : ''}`} onClick={() => { setActiveTab('inventario'); setMenuOpen(false); }}>
+            <button className={`menu-nav-item ${activeTab === 'inventario' ? 'active-tab' : ''}`} onClick={entrarInventario}>
               <span className="item-icon">💊</span> Inventario
             </button>
           )}
@@ -582,12 +738,14 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
               <span className="item-icon">📋</span> Reporte
             </button>
           )}
+
           
           {puedeVerAlertas && (
             <button className={`menu-nav-item ${activeTab === 'alerta' ? 'active-tab' : ''}`} onClick={() => { setActiveTab('alerta'); setMenuOpen(false); void cargarInventario(); }}>
               <span className="item-icon">🔔</span> Alerta
             </button>
           )}
+
         </nav>
 
         <div className="sidebar-footer-box">
@@ -611,6 +769,37 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
             <div className="profile-text-info">
               <span className="profile-role-tag">{rolAutenticado}</span>
             </div>
+            {esPropietaria && (
+              <div className="profile-menu">
+                <button
+                  className="profile-menu-toggle"
+                  type="button"
+                  aria-label={profileMenuOpen ? 'Cerrar opciones de perfil' : 'Abrir opciones de perfil'}
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setProfileMenuOpen((open) => !open)}
+                >
+                  <span aria-hidden="true">{profileMenuOpen ? '▴' : '▾'}</span>
+                </button>
+                {profileMenuOpen && (
+                  <div className="profile-menu-dropdown" role="menu">
+                    <button
+                      className="profile-menu-item"
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setActiveTab('usuarios');
+                        setProfileMenuOpen(false);
+                        void cargarUsuarios();
+                      }}
+                    >
+                      <span aria-hidden="true">⚙️</span>
+                      Usuarios y roles
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="profile-avatar-circle">👤</div>
           </div>
         </header>
@@ -626,7 +815,7 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
                 <article className="inventory-metric metric-products"><span>▦</span><div><small>Catálogo activo</small><strong>{productos.length}</strong><em>productos</em></div></article>
               </div>
               <div className="home-reference-grid">
-                <section className="dashboard-panel home-catalog-panel"><div className="panel-heading"><div><span className="panel-kicker">Inventario</span><h2>Productos destacados</h2></div><button className="panel-action" onClick={() => setActiveTab('inventario')}>Ver todos</button></div>{cargandoInventario ? <p className="panel-empty">Cargando catálogo...</p> : productos.length === 0 ? <p className="panel-empty">Aún no hay productos registrados.</p> : <div className="home-product-list">{productos.slice(0, 5).map((producto) => <div className="home-product-row" key={producto.id || producto.nombre}><strong>{producto.nombre}</strong><span>{producto.categoria?.nombreCategoria || producto.categoria?.nombre || 'Medicamento'}</span></div>)}</div>}</section>
+                <section className="dashboard-panel home-catalog-panel"><div className="panel-heading"><div><span className="panel-kicker">Inventario</span><h2>Productos destacados</h2></div><button className="panel-action" onClick={entrarInventario}>Ver todos</button></div>{cargandoInventario ? <p className="panel-empty">Cargando catálogo...</p> : productos.length === 0 ? <p className="panel-empty">Aún no hay productos registrados.</p> : <div className="home-product-list">{productos.slice(0, 5).map((producto) => <div className="home-product-row" key={producto.id || producto.nombre}><strong>{producto.nombre}</strong><span>{producto.categoria?.nombreCategoria || producto.categoria?.nombre || 'Medicamento'}</span></div>)}</div>}</section>
                 <section className="dashboard-panel daily-summary-panel"><div className="panel-heading"><div><span className="panel-kicker">Resumen del día</span><h2>Actividad operativa</h2></div><span className="summary-status">En línea</span></div><div className="summary-stat-grid"><div><span>Ventas registradas</span><strong>0</strong><small>Consulta el módulo Venta</small></div><div><span>Productos vendidos</span><strong>0</strong><small>Sin movimientos hoy</small></div><div><span>Lotes próximos</span><strong>{lotesPorVencer.length}</strong><small>Requieren seguimiento</small></div></div></section>
               </div>
                 <section className="dashboard-panel sales-summary-panel"><div className="panel-heading"><div><span className="panel-kicker">Actividad comercial</span><h2>Resumen de ventas</h2></div><button className="panel-action" onClick={() => { setActiveTab('reporte'); void cargarDatosReporte(); }}>Ver reportes</button></div><div className="sales-placeholder"><span>▤</span><div><strong>El resumen aparecerá cuando existan ventas registradas</strong><p>Esta sección queda reservada para productos vendidos, ingresos y participación del total.</p></div></div></section>
@@ -636,6 +825,11 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
 
           {activeTab === 'inventario' && (
             <div className="inventory-module-view">
+              <div className="active-branch-banner">
+                <span aria-hidden="true">📍</span>
+                <div><small>Sucursal de trabajo</small><strong>{sucursalActiva?.nombreSucursal || 'Selecciona una sucursal'}</strong></div>
+                <button type="button" onClick={abrirSelectorSucursal}>Cambiar sucursal</button>
+              </div>
               <div className="inventory-metrics-grid">
                 <article className="inventory-metric metric-stock"><span>▥</span><div><small>Stock total</small><strong>{stockTotal.toLocaleString('es-PE')}</strong><em>unidades</em></div></article>
                 <article className="inventory-metric metric-lots"><span>⌘</span><div><small>Productos por lote</small><strong>{lotes.length}</strong><em>lotes registrados</em></div></article>
@@ -649,10 +843,29 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
               <div id="inventory-registration" className="inventory-module-heading"><div><span className="panel-kicker">{productoEditando || loteEditando ? 'Edición en curso' : 'Registro rápido'}</span><h2>{productoEditando ? `Medicamento: ${productoEditando.nombre}` : loteEditando ? `Lote: ${loteEditando.codigoLote}` : 'Registrar en inventario'}</h2></div><div className="inventory-mode-switch" role="radiogroup" aria-label="Tipo de registro"><label><input type="radio" name="inventoryMode" value="product" checked={inventoryMode === 'product'} disabled={Boolean(loteEditando)} onChange={() => setInventoryMode('product')} /><span>Producto</span></label><label><input type="radio" name="inventoryMode" value="lot" checked={inventoryMode === 'lot'} disabled={Boolean(productoEditando)} onChange={() => setInventoryMode('lot')} /><span>Lote</span></label></div>{(productoEditando || loteEditando) && <button className="inventory-cancel-button" type="button" onClick={cancelarEdicion}>Cancelar</button>}<button className="refresh-button" title="Actualizar inventario" onClick={() => void cargarInventario()}>↻</button></div>
               {!productoEditando && !loteEditando && inventoryMode === 'product' && <div className="inventory-edit-picker"><label htmlFor="existing-product-picker"><span>¿Necesitas corregir un medicamento?</span><select id="existing-product-picker" aria-label="Seleccionar medicamento para modificar" value="" disabled={productos.length === 0} onChange={(event) => { const producto = productos.find((item) => String(item.id) === event.target.value); if (producto) editarProducto(producto); }}><option value="" disabled>{productos.length === 0 ? 'No hay medicamentos registrados' : 'Selecciona un medicamento'}</option>{productos.map((producto) => <option key={producto.id} value={producto.id}>{producto.nombre}</option>)}</select></label></div>}
               {!productoEditando && !loteEditando && inventoryMode === 'lot' && <div className="inventory-edit-picker"><label htmlFor="existing-lot-picker"><span>¿Necesitas corregir un lote?</span><select id="existing-lot-picker" aria-label="Seleccionar lote para modificar" value="" disabled={lotes.length === 0} onChange={(event) => { const lote = lotes.find((item) => String(item.id) === event.target.value); if (lote) editarLote(lote); }}><option value="" disabled>{lotes.length === 0 ? 'No hay lotes registrados' : 'Selecciona un lote'}</option>{lotes.map((lote) => <option key={lote.id} value={lote.id}>{lote.codigoLote || 'Sin código'} · {lote.producto?.nombre || 'Medicamento'}</option>)}</select></label></div>}
-              <section className="dashboard-panel inventory-form-panel lot-form-panel"><div className="panel-heading"><div><span className="panel-kicker">Trazabilidad</span><h2>Registrar lote</h2></div><span className="inventory-count">{sucursales.length} sucursales</span></div><form className="inventory-product-form" onSubmit={registrarLote}><div className="form-column"><label>Producto<select required value={loteForm.productoId} onChange={(event) => setLoteForm({ ...loteForm, productoId: event.target.value })}><option value="">Selecciona un producto</option>{productos.map((producto) => <option key={producto.id} value={producto.id}>{producto.nombre}</option>)}</select></label><label>Sucursal<select required value={loteForm.sucursalId} onChange={(event) => setLoteForm({ ...loteForm, sucursalId: event.target.value })}><option value="">Selecciona una sucursal</option>{sucursales.map((sucursal) => <option key={sucursal.id} value={sucursal.id}>{sucursal.nombreSucursal}</option>)}</select></label><label>Proveedor<select required value={loteForm.proveedorId} onChange={(event) => setLoteForm({ ...loteForm, proveedorId: event.target.value })}><option value="">Selecciona un proveedor</option>{proveedores.map((proveedor) => <option key={proveedor.id} value={proveedor.id}>{proveedor.razonsocial || proveedor.razonSocial || proveedor.ruc}</option>)}</select></label></div><div className="form-column"><label>Código de lote<input required value={loteForm.codigoLote} onChange={(event) => setLoteForm({ ...loteForm, codigoLote: event.target.value })} placeholder="Ej. LOTE-2025-001" /></label><label>Cantidad<input required type="number" min="1" value={loteForm.cantidad} onChange={(event) => setLoteForm({ ...loteForm, cantidad: event.target.value })} /></label><label>Precio de venta<input required type="number" min="0" step="0.01" value={loteForm.precioVenta} onChange={(event) => setLoteForm({ ...loteForm, precioVenta: event.target.value })} /></label><label>Vencimiento<input required type="date" value={loteForm.fechaVencimiento} onChange={(event) => setLoteForm({ ...loteForm, fechaVencimiento: event.target.value })} /></label><label>Ubicación anaquel<input value={loteForm.ubicacionAnaquel} onChange={(event) => setLoteForm({ ...loteForm, ubicacionAnaquel: event.target.value })} placeholder="Ej. Pasillo 3" /></label><button className="primary-inventory-button form-submit" type="submit">Registrar lote</button></div></form></section>
+              <section className="dashboard-panel inventory-form-panel lot-form-panel">
+                <div className="panel-heading"><div><span className="panel-kicker">Trazabilidad</span><h2>{loteEditando ? 'Editar lote y precios' : 'Registrar lote'}</h2></div><span className="inventory-count">{sucursales.length} sucursales</span></div>
+                <form className="inventory-product-form" onSubmit={registrarLote}>
+                  <div className="form-column">
+                    <label>Producto<select required value={loteForm.productoId} onChange={(event) => setLoteForm({ ...loteForm, productoId: event.target.value, precioBlister: '', precioCaja: '' })}><option value="">Selecciona un producto</option>{productos.map((producto) => <option key={producto.id} value={producto.id}>{producto.nombre}</option>)}</select></label>
+                    <label>Sucursal<select required value={loteForm.sucursalId} disabled={!loteEditando && sucursalActivaId != null} onChange={(event) => setLoteForm({ ...loteForm, sucursalId: event.target.value })}><option value="">Selecciona una sucursal</option>{sucursales.map((sucursal) => <option key={sucursal.id} value={sucursal.id}>{sucursal.nombreSucursal}</option>)}</select></label>
+                    <label>Proveedor<select required value={loteForm.proveedorId} onChange={(event) => setLoteForm({ ...loteForm, proveedorId: event.target.value })}><option value="">Selecciona un proveedor</option>{proveedores.map((proveedor) => <option key={proveedor.id} value={proveedor.id}>{proveedor.razonsocial || proveedor.razonSocial || proveedor.ruc}</option>)}</select></label>
+                    <label>Código de lote<input required value={loteForm.codigoLote} onChange={(event) => setLoteForm({ ...loteForm, codigoLote: event.target.value })} placeholder="Ej. LOTE-2025-001" /></label>
+                    <label>Cantidad en {productoLote?.unidadStock || 'unidad mínima'}<input required type="number" min="1" step="1" value={loteForm.cantidad} onChange={(event) => setLoteForm({ ...loteForm, cantidad: event.target.value })} /></label>
+                  </div>
+                  <div className="form-column">
+                    <label>Precio por {productoLote?.unidadStock || 'unidad'}<input required type="number" min="0" step="0.01" value={loteForm.precioVenta} onChange={(event) => setLoteForm({ ...loteForm, precioVenta: event.target.value })} /></label>
+                    {productoLote?.unidadesPorBlister && <label>Precio por blíster ({productoLote.unidadesPorBlister} unidades)<input required type="number" min="0" step="0.01" value={loteForm.precioBlister} onChange={(event) => setLoteForm({ ...loteForm, precioBlister: event.target.value })} /></label>}
+                    {productoLote?.unidadesPorCaja && <label>Precio por caja ({productoLote.unidadesPorCaja} unidades)<input required type="number" min="0" step="0.01" value={loteForm.precioCaja} onChange={(event) => setLoteForm({ ...loteForm, precioCaja: event.target.value })} /></label>}
+                    <label>Vencimiento<input required type="date" value={loteForm.fechaVencimiento} onChange={(event) => setLoteForm({ ...loteForm, fechaVencimiento: event.target.value })} /></label>
+                    <label>Ubicación anaquel<input value={loteForm.ubicacionAnaquel} onChange={(event) => setLoteForm({ ...loteForm, ubicacionAnaquel: event.target.value })} placeholder="Ej. Pasillo 3" /></label>
+                    <button className="primary-inventory-button form-submit" type="submit">{loteEditando ? 'Guardar lote' : 'Registrar lote'}</button>
+                  </div>
+                </form>
+              </section>
               <section className="dashboard-panel inventory-form-panel"><div className="panel-heading"><div><span className="panel-kicker">Catálogo maestro</span><h2>Registrar producto</h2></div>{mensajeProducto && <span className="form-feedback">{mensajeProducto}</span>}</div><form className="inventory-product-form" onSubmit={registrarProducto}><div className="form-column"><label>Producto<input required value={productoForm.nombre} onChange={(event) => setProductoForm({ ...productoForm, nombre: event.target.value })} placeholder="Nombre del medicamento" /></label><label>Categoría<select required value={productoForm.categoriaId} onChange={(event) => setProductoForm({ ...productoForm, categoriaId: event.target.value })}><option value="">Selecciona una categoría</option>{categorias.map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nombreCategoria}</option>)}</select></label><label>Forma farmacéutica<input value={productoForm.formaFarmaceutica} onChange={(event) => setProductoForm({ ...productoForm, formaFarmaceutica: event.target.value })} placeholder="Tableta, jarabe..." /></label><label>Presentación<input value={productoForm.presentacion} onChange={(event) => setProductoForm({ ...productoForm, presentacion: event.target.value })} placeholder="500 mg / caja x 20" /></label><label>Código medicamento<input value={productoForm.codigoMedicamento} onChange={(event) => setProductoForm({ ...productoForm, codigoMedicamento: event.target.value })} placeholder="Código interno" /></label><label>Tipo de medicamento<select required value={productoForm.tipoMedicamento} onChange={(event) => setProductoForm({ ...productoForm, tipoMedicamento: event.target.value as 'GENERICO' | 'MARCA' })}><option value="GENERICO">Genérico</option><option value="MARCA">Marca</option></select></label><label>Laboratorio<input required value={productoForm.laboratorio} onChange={(event) => setProductoForm({ ...productoForm, laboratorio: event.target.value })} placeholder="Laboratorio fabricante" /></label></div><div className="form-column"><label>Unidad de inventario<input required value={productoForm.unidadInventario} onChange={(event) => setProductoForm({ ...productoForm, unidadInventario: event.target.value })} placeholder="Caja, frasco..." /></label><label>Unidad de stock<input required value={productoForm.unidadStock} onChange={(event) => setProductoForm({ ...productoForm, unidadStock: event.target.value })} placeholder="Unidad, tableta..." /></label><label>Unidades por blíster<input type="number" min="1" value={productoForm.unidadesPorBlister} onChange={(event) => setProductoForm({ ...productoForm, unidadesPorBlister: event.target.value })} placeholder="Opcional; ej. 10" /></label><label>Unidades por caja<input type="number" min="1" value={productoForm.unidadesPorCaja} onChange={(event) => setProductoForm({ ...productoForm, unidadesPorCaja: event.target.value })} placeholder="Opcional; ej. 100" /></label><label>Stock mínimo<input required type="number" min="0" value={productoForm.stockMinimo} onChange={(event) => setProductoForm({ ...productoForm, stockMinimo: event.target.value })} /></label><label>Registro sanitario<input value={productoForm.registroSanitario} onChange={(event) => setProductoForm({ ...productoForm, registroSanitario: event.target.value })} placeholder="Registro DIGEMID" /></label><label className="checkbox-field"><input type="checkbox" checked={productoForm.fiscalizadoDigemid} onChange={(event) => setProductoForm({ ...productoForm, fiscalizadoDigemid: event.target.checked })} /> Producto fiscalizado DIGEMID</label><button className="primary-inventory-button form-submit" type="submit">Registrar producto</button></div></form></section>
               <section className="dashboard-panel inventory-table-panel"><div className="panel-heading"><h2>Productos registrados</h2><span className="inventory-count">{productos.length} registros</span></div><div className="table-scroll"><table><thead><tr><th>Producto</th><th>Categoría</th><th>Forma</th><th>Presentación</th><th>Unidad</th><th>Stock mínimo</th><th>Fiscalizado</th><th>Registro sanitario</th><th>Código</th><th>Tipo</th><th>Laboratorio</th><th>Acciones</th></tr></thead><tbody>{productos.map((producto) => <tr key={producto.id || producto.nombre}><td><strong>{producto.nombre}</strong></td><td>{producto.categoria?.nombreCategoria || producto.categoria?.nombre || '—'}</td><td>{producto.formaFarmaceutica || '—'}</td><td>{producto.presentacion || '—'}</td><td>{producto.unidadStock || producto.unidadInventario || '—'}</td><td>{producto.stockMinimo ?? '—'}</td><td><span className={producto.fiscalizadoDigemid ? 'status-pill status-warning' : 'status-pill status-ok'}>{producto.fiscalizadoDigemid ? 'Sí' : 'No'}</span></td><td>{producto.registroSanitario || '—'}</td><td>{producto.codigoMedicamento || '—'}</td><td><span className={claseTipoMedicamento(producto.tipoMedicamento)}>{etiquetaTipoMedicamento(producto.tipoMedicamento)}</span></td><td>{producto.laboratorio || '—'}</td><td><button className="inventory-edit-button" type="button" onClick={() => editarProducto(producto)}>Editar</button></td></tr>)}</tbody></table></div></section>
-              <section className="dashboard-panel inventory-table-panel"><div className="panel-heading"><h2>Lotes por sede principal</h2><span className="inventory-count">{lotes.length} registros</span></div><div className="table-scroll"><table><thead><tr><th>Producto</th><th>Lote</th><th>Cantidad</th><th>Precio</th><th>Vencimiento</th><th>Ubicación</th><th>Proveedor</th><th>Sucursal</th><th>Registrado por</th><th>Acciones</th></tr></thead><tbody>{lotes.length === 0 ? <tr><td colSpan={10} className="empty-table-cell">No hay lotes registrados para esta sede.</td></tr> : lotes.map((lote) => <tr key={lote.id || lote.codigoLote}><td><strong>{lote.producto?.nombre || '—'}</strong></td><td>{lote.codigoLote || '—'}</td><td>{lote.cantidad ?? 0}</td><td>{lote.precioVenta ? `S/ ${lote.precioVenta.toFixed(2)}` : '—'}</td><td>{lote.fechaVencimiento || '—'}</td><td>{lote.ubicacionAnaquel || '—'}</td><td>{lote.proveedor?.razonsocial || lote.proveedor?.razonSocial || '—'}</td><td>{lote.sucursal?.nombreSucursal || '—'}</td><td>{lote.usuarioRegistro || '—'}</td><td><button className="inventory-edit-button" type="button" onClick={() => editarLote(lote)}>Editar</button></td></tr>)}</tbody></table></div></section>
+              <section className="dashboard-panel inventory-table-panel"><div className="panel-heading"><h2>Lotes en {sucursalActiva?.nombreSucursal || 'la sucursal activa'}</h2><span className="inventory-count">{lotes.length} registros</span></div><div className="table-scroll"><table><thead><tr><th>Producto</th><th>Lote</th><th>Cantidad</th><th>Precios de venta</th><th>Vencimiento</th><th>Ubicación</th><th>Proveedor</th><th>Sucursal</th><th>Registrado por</th><th>Acciones</th></tr></thead><tbody>{lotes.length === 0 ? <tr><td colSpan={10} className="empty-table-cell">No hay lotes registrados para esta sucursal.</td></tr> : lotes.map((lote) => <tr key={lote.id || lote.codigoLote}><td><strong>{lote.producto?.nombre || '—'}</strong></td><td>{lote.codigoLote || '—'}</td><td>{lote.cantidad ?? 0}</td><td>Unidad: {lote.precioVenta != null ? `S/ ${Number(lote.precioVenta).toFixed(2)}` : '—'}{lote.precioBlister != null && <><br />Blíster: S/ {Number(lote.precioBlister).toFixed(2)}</>}{lote.precioCaja != null && <><br />Caja: S/ {Number(lote.precioCaja).toFixed(2)}</>}</td><td>{lote.fechaVencimiento || '—'}</td><td>{lote.ubicacionAnaquel || '—'}</td><td>{lote.proveedor?.razonsocial || lote.proveedor?.razonSocial || '—'}</td><td>{lote.sucursal?.nombreSucursal || '—'}</td><td>{lote.usuarioRegistro || '—'}</td><td><button className="inventory-edit-button" type="button" onClick={() => editarLote(lote)}>Editar</button></td></tr>)}</tbody></table></div></section>
             </div>
           )}
 
@@ -708,6 +921,54 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
             </div>
           )}
 
+          {activeTab === 'usuarios' && esPropietaria && (
+            <div className="user-management-view">
+              <div className="report-page-heading">
+                <div><span className="panel-kicker">Administración</span><h2>Usuarios y roles</h2></div>
+                <button className="refresh-button" type="button" title="Actualizar usuarios" onClick={() => void cargarUsuarios()}>↻</button>
+              </div>
+              <p className="user-management-description">
+                Solo el propietario puede cambiar los perfiles. Cuando se cambia un rol, se cierra la sesión del usuario afectado.
+              </p>
+              {errorUsuarios && <div className="inventory-error" role="alert">{errorUsuarios}<button type="button" onClick={() => void cargarUsuarios()}>Reintentar</button></div>}
+              {mensajeUsuarios && <div className="user-management-success" role="status">{mensajeUsuarios}</div>}
+              <section className="dashboard-panel inventory-table-panel user-management-panel">
+                <div className="panel-heading"><h2>Cuentas registradas</h2><span className="inventory-count">{usuarios.length} usuarios</span></div>
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th></tr></thead>
+                    <tbody>
+                      {cargandoUsuarios
+                        ? <tr><td colSpan={3} className="empty-table-cell">Cargando usuarios…</td></tr>
+                        : usuarios.length === 0
+                          ? <tr><td colSpan={3} className="empty-table-cell">No hay usuarios registrados.</td></tr>
+                          : usuarios.map((usuario) => (
+                            <tr key={usuario.id}>
+                              <td><strong>{usuario.nombre}</strong></td>
+                              <td>{usuario.email}</td>
+                              <td>
+                                <select
+                                  aria-label={`Rol de ${usuario.nombre}`}
+                                  value={usuario.rol}
+                                  disabled={usuarioActualizando === usuario.id || usuario.id === usuarioId}
+                                  title={usuario.id === usuarioId ? 'No puedes cambiar tu propio rol' : undefined}
+                                  onChange={(event) => void cambiarRolUsuario(usuario, event.target.value)}
+                                >
+                                  <option value="PROPIETARIO">Propietario</option>
+                                  <option value="FARMACEUTICO">Farmacéutico</option>
+                                  <option value="TECNICA">Técnica</option>
+                                </select>
+                                {usuario.id === usuarioId && <small className="user-management-self-label">Tu cuenta</small>}
+                              </td>
+                            </tr>
+                          ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
+
           {activeTab === 'alerta' && (
             <div className="inventory-alerts-page">
               <div className="alerts-page-heading">
@@ -746,6 +1007,43 @@ setLoteForm({ productoId: '', sucursalId: '', proveedorId: '', codigoLote: '', c
           )}
         </section>
 
+        {selectorSucursalAbierto && (
+          <div className="branch-selector-overlay">
+            <section className="branch-selector-dialog" role="dialog" aria-modal="true" aria-labelledby="branch-selector-title">
+              <div className="branch-selector-heading">
+                <span className="panel-kicker">Configuración del inventario</span>
+                <h2 id="branch-selector-title">¿Qué sucursal vas a utilizar?</h2>
+                <p>Selecciona una sucursal para consultar y registrar sus existencias, o crea una nueva.</p>
+              </div>
+              <div className="branch-selector-options" role="group" aria-label="Acción de sucursal">
+                <button type="button" aria-pressed={modoSelectorSucursal === 'usar'} className={modoSelectorSucursal === 'usar' ? 'selected' : ''} disabled={sucursales.length === 0} onClick={() => setModoSelectorSucursal('usar')}>Usar una sucursal</button>
+                <button type="button" aria-pressed={modoSelectorSucursal === 'crear'} className={modoSelectorSucursal === 'crear' ? 'selected' : ''} disabled={!esPropietaria} onClick={() => setModoSelectorSucursal('crear')}>Crear una sucursal</button>
+              </div>
+              {errorInventario && <p className="branch-selector-error" role="alert">{errorInventario} <button type="button" onClick={() => void cargarInventario()}>Reintentar</button></p>}
+              {cargandoInventario ? <p className="branch-selector-message">Cargando sucursales…</p> : modoSelectorSucursal === 'usar' ? (
+                <div className="branch-selector-form">
+                  <label htmlFor="active-branch-picker">Sucursal</label>
+                  <select id="active-branch-picker" value={sucursalSeleccionada} onChange={(event) => setSucursalSeleccionada(event.target.value)}>
+                    <option value="">Selecciona una sucursal</option>
+                    {sucursales.map((sucursal) => <option key={sucursal.id} value={sucursal.id}>{sucursal.nombreSucursal}</option>)}
+                  </select>
+                  {sucursalActiva && <p>Última sucursal utilizada: <strong>{sucursalActiva.nombreSucursal}</strong></p>}
+                  <button className="primary-inventory-button" type="button" disabled={!sucursalSeleccionada} onClick={() => void seleccionarSucursalActiva(Number(sucursalSeleccionada))}>Trabajar en esta sucursal</button>
+                </div>
+              ) : esPropietaria ? (
+                <form className="branch-selector-form" onSubmit={(event) => void crearSucursal(event)}>
+                  <label htmlFor="new-branch-name">Nombre de la nueva sucursal</label>
+                  <input id="new-branch-name" required maxLength={100} value={nombreSucursalNueva} onChange={(event) => setNombreSucursalNueva(event.target.value)} placeholder="Ej. Fatifarma Centro" />
+                  <button className="primary-inventory-button" type="submit" disabled={guardandoSucursal || cargandoInventario}>{guardandoSucursal ? 'Creando sucursal…' : 'Crear y trabajar aquí'}</button>
+                </form>
+              ) : (
+                <p className="branch-selector-message" role="alert">No hay sucursales disponibles. Solicita al propietario que registre una sucursal.</p>
+              )}
+              {errorSucursal && <p className="branch-selector-error" role="alert">{errorSucursal}</p>}
+              <button className="branch-selector-back" type="button" onClick={() => { setSelectorSucursalAbierto(false); setActiveTab('inicio'); }}>Volver al inicio</button>
+            </section>
+          </div>
+        )}
         {activeTab !== 'alerta' && alertasEmergentes.length > 0 && <div className="dashboard-alert-toast-stack" role="region" aria-label="Alertas emergentes" aria-live="polite">{alertasEmergentes.map((alerta) => <article className={`dashboard-alert-toast ${alerta.tipo}-toast`} key={alerta.id}><span className="toast-alert-icon" aria-hidden="true">{alerta.tipo === 'stock' ? '↙' : '⚠'}</span><div className="toast-alert-copy"><strong>{alerta.titulo}</strong><p>{alerta.mensaje}</p></div><div className="toast-alert-actions"><button className="toast-details-button" type="button" onClick={() => abrirDetalleAlerta(alerta.destino, alerta.id)}>Ver detalles</button><button className="toast-dismiss-button" type="button" aria-label={`Descartar ${alerta.titulo}`} title="Descartar alerta" onClick={() => descartarAlerta(alerta.id)}>×</button></div></article>)}</div>}
       </main>
     </div>

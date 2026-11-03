@@ -16,6 +16,15 @@ services:
       timeout: 3s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: fatifarma-redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: ./fatifarma
     container_name: fatifarma-backend
@@ -24,10 +33,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/db_fatifarma_central?sslmode=disable
       - SPRING_DATASOURCE_USERNAME=root
       - SPRING_DATASOURCE_PASSWORD=root
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+      - REDIS_URL=redis://redis:6379
       - FATIFARMA_JWT_SECRET=Zk3vQ9tLw2XpR8nB5mYcH7dJf4sGa1UeKo6iVxTq0NzWlMbEyC9rAhPuDgS2jF8t
 
   frontend:

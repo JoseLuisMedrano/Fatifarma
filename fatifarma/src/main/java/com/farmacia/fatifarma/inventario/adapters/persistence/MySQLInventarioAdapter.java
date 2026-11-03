@@ -103,6 +103,11 @@ public class MySQLInventarioAdapter implements InventarioOutputPort {
     }
 
     @Override
+    public Sucursal guardarSucursal(Sucursal sucursal) {
+        return InventarioMapper.toDomain(sucursalRepository.save(InventarioMapper.toEntity(sucursal)));
+    }
+
+    @Override
     public List<Proveedor> obtenerTodosLosProveedores() {
         return proveedorRepository.findAll().stream().map(InventarioMapper::toDomain).toList();
     }

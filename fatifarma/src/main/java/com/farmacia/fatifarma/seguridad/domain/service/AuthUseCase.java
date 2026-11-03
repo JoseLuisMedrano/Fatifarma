@@ -2,6 +2,7 @@ package com.farmacia.fatifarma.seguridad.domain.service;
 
 
 import com.farmacia.fatifarma.seguridad.domain.model.Actor;
+import com.farmacia.fatifarma.seguridad.domain.model.AccesoDenegadoException;
 import com.farmacia.fatifarma.seguridad.domain.model.Rol;
 import com.farmacia.fatifarma.seguridad.domain.model.Usuario;
 import com.farmacia.fatifarma.seguridad.domain.model.CodigoRecuperacion;
@@ -18,10 +19,12 @@ import com.farmacia.fatifarma.seguridad.ports.out.TokenRevocadoOutputPort;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.regex.Pattern;
+import org.springframework.transaction.annotation.Transactional;
 
 public class AuthUseCase implements SeguridadInputPort {
     private static final Pattern PASSWORD_PATTERN = Pattern.compile(
@@ -29,9 +32,6 @@ public class AuthUseCase implements SeguridadInputPort {
     );
     private static final int ESPACIO_CODIGOS = 1_000_000;
     private static final int MAX_INTENTOS_CODIGO = 10;
-    /** Id del rol TECNICA en la tabla roles: rol minimo con el que puede nacer una cuenta. */
-    private static final long ROL_TECNICA_ID = 3L;
-    private static final String ROL_TECNICA = Actor.ROL_TECNICA;
     /** Formato de correo y longitudes maxima segun las columnas de la tabla usuarios. */
     private static final Pattern PATRON_EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final int MAX_EMAIL = 255;
@@ -60,6 +60,7 @@ public class AuthUseCase implements SeguridadInputPort {
     }
 
     @Override
+    @Transactional
     public Usuario registrarUsuario(Usuario usuario) {
         if (usuario == null) {
             throw new IllegalArgumentException("Completa los datos de la cuenta.");
@@ -67,19 +68,71 @@ public class AuthUseCase implements SeguridadInputPort {
         String email = validarEmail(usuario.getEmail(), "El correo electrónico es obligatorio.");
         usuario.setEmail(email);
         usuario.setNombre(validarTexto(usuario.getNombre(), "El nombre", MAX_NOMBRE));
+        validarContrasena(usuario.getPassword());
+        usuarioOutputPort.bloquearGestionUsuarios();
         if (usuarioOutputPort.existePorEmail(email)) {
             throw new IllegalArgumentException("Error: El correo electrónico ya se encuentra registrado.");
         }
-        validarContrasena(usuario.getPassword());
-        // El rol lo decide el servidor, no el cliente: el registro es publico y aceptar el rol
-        // del cuerpo permitiria crear cuentas de PROPIETARIO sin autenticarse. Toda cuenta
-        // autoregistrada nace como TECNICA; la elevacion de rol la hace el propietario.
+        String rolInicial = usuarioOutputPort.contarUsuarios() == 0
+                ? Actor.ROL_PROPIETARIO
+                : Actor.ROL_TECNICA;
         usuario.setRol(Rol.builder()
-                .id(ROL_TECNICA_ID)
-                .nombrerol(ROL_TECNICA)
+                .nombrerol(rolInicial)
                 .build());
         usuario.setPassword(passwordEncoderOutputPort.encode(usuario.getPassword()));
         return usuarioOutputPort.guardar(usuario);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Usuario> listarUsuarios(Actor actor) {
+        exigirPropietario(actor);
+        return usuarioOutputPort.listarTodos();
+    }
+
+    @Override
+    @Transactional
+    public Usuario cambiarRol(Actor actor, Long usuarioId, String rolSolicitado) {
+        exigirPropietario(actor);
+        usuarioOutputPort.bloquearGestionUsuarios();
+        if (usuarioId == null) {
+            throw new IllegalArgumentException("El usuario indicado no es válido.");
+        }
+
+        String rol = Actor.normalizarRol(rolSolicitado);
+        if (!Actor.ROL_PROPIETARIO.equals(rol)
+                && !Actor.ROL_FARMACEUTICO.equals(rol)
+                && !Actor.ROL_TECNICA.equals(rol)) {
+            throw new IllegalArgumentException("Selecciona un rol válido.");
+        }
+
+        Usuario usuario = usuarioOutputPort.buscarPorId(usuarioId)
+                .orElseThrow(() -> new java.util.NoSuchElementException("No se encontró el usuario."));
+        if (usuarioId.equals(actor.getUsuarioId()) && !Actor.ROL_PROPIETARIO.equals(rol)) {
+            throw new IllegalArgumentException("No puedes quitarte el rol de propietario.");
+        }
+
+        String rolActual = Actor.normalizarRol(usuario.getRol().getNombrerol());
+        if (rolActual.equals(rol)) {
+            return usuario;
+        }
+        if (Actor.ROL_PROPIETARIO.equals(rolActual)
+                && !Actor.ROL_PROPIETARIO.equals(rol)
+                && usuarioOutputPort.contarPorRol(Actor.ROL_PROPIETARIO) <= 1) {
+            throw new IllegalArgumentException("Debe existir al menos un propietario en el sistema.");
+        }
+
+        usuario.getRol().setNombrerol(rol);
+        Usuario actualizado = usuarioOutputPort.guardar(usuario);
+        tokenRevocadoOutputPort.revocarTodosLosTokensDe(
+                usuario.getEmail(), System.currentTimeMillis() + duracionSesionMs);
+        return actualizado;
+    }
+
+    private void exigirPropietario(Actor actor) {
+        if (actor == null || !actor.esPropietario()) {
+            throw new AccesoDenegadoException("Solo el propietario puede gestionar los roles de usuarios.");
+        }
     }
 @Override
     public ResultadoLogin login(String email, String password) {

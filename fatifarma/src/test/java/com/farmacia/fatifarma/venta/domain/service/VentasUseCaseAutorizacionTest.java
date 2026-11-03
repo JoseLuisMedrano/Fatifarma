@@ -12,6 +12,8 @@ import com.farmacia.fatifarma.venta.ports.out.VentasOutputPort;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
+import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -107,6 +109,7 @@ class VentasUseCaseAutorizacionTest {
         VentasOutputPort puerto = mock(VentasOutputPort.class);
         Venta venta = ventaDe(99L);
         when(puerto.guardar(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
+        when(puerto.precioPorPresentacion(1L, "UNIDAD")).thenReturn(Optional.of(new BigDecimal("10.00")));
 
         Venta guardada = new VentasUseCase(puerto).registrarVenta(venta, TECNICA);
 
@@ -131,7 +134,7 @@ class VentasUseCaseAutorizacionTest {
                 .cliente(Cliente.builder().tipoDocumento("DNI").numeroDocumento("70000001").nombreCompleto("Cliente").build())
                 .comprobante(Comprobante.builder().tipoComprobante("BOLETA").serieNumero("B001-1").build())
                 .detalles(List.of(DetalleVenta.builder()
-                        .loteId(1L).productoNombre("Paracetamol").cantidad(1).precioUnitario(10.0)
+                        .loteId(1L).productoNombre("Paracetamol").cantidad(1).precioUnitario(new BigDecimal("10.00"))
                         .presentacionVenta("UNIDAD").unidadesPorPresentacion(1).build()))
                 .tipoVenta("SIN_RECETA")
                 .metodoPago("EFECTIVO")

@@ -23,6 +23,8 @@ interface LoteVenta {
   codigoLote?: string;
   cantidad?: number;
   precioVenta?: number;
+  precioBlister?: number;
+  precioCaja?: number;
   fechaVencimiento?: string;
 }
 
@@ -71,6 +73,11 @@ const factorDe = (producto: ProductoVenta, presentacion: PresentacionVenta) => {
   if (presentacion === 'BLISTER') return producto.unidadesPorBlister || 0;
   if (presentacion === 'CAJA') return producto.unidadesPorCaja || 0;
   return 1;
+};
+const precioDe = (lote: LoteVenta, presentacion: PresentacionVenta) => {
+  if (presentacion === 'BLISTER') return lote.precioBlister;
+  if (presentacion === 'CAJA') return lote.precioCaja;
+  return lote.precioVenta;
 };
 
 const VentaModule: React.FC<VentaModuleProps> = ({
@@ -152,8 +159,8 @@ const VentaModule: React.FC<VentaModuleProps> = ({
 
   const seleccionarPresentacion = (seleccion: PresentacionVenta) => {
     setPresentacion(seleccion);
-    const factor = productoSeleccionado ? factorDe(productoSeleccionado, seleccion) : 0;
-    setPrecioUnitario(loteSeleccionado && factor > 0 ? String((loteSeleccionado.precioVenta || 0) * factor) : '');
+    const precio = loteSeleccionado ? precioDe(loteSeleccionado, seleccion) : undefined;
+    setPrecioUnitario(precio == null ? '' : String(precio));
   };
 
   const agregarAlCarrito = () => {
@@ -304,10 +311,10 @@ const VentaModule: React.FC<VentaModuleProps> = ({
             <div className="sale-form-grid">
               <label>Farmacia<select required value={sucursalId} disabled={carrito.length > 0} onChange={(event) => void cargarLotesSucursal(event.target.value)}><option value="">Selecciona una sucursal</option>{sucursales.map((sucursal) => <option key={sucursal.id} value={sucursal.id}>{sucursal.nombreSucursal}</option>)}</select></label>
               <label>Producto<select required value={productoId} disabled={!sucursalId} onChange={(event) => { setProductoId(event.target.value); setLoteId(''); setPresentacion('UNIDAD'); setPrecioUnitario(''); }}><option value="">Selecciona un producto</option>{productos.map((producto) => <option key={producto.id} value={producto.id}>{producto.nombre}</option>)}</select></label>
-              <label>Lote disponible<select required value={loteId} disabled={!productoId || cargandoLotes} onChange={(event) => { const lote = lotesDisponibles.find((item) => String(item.id) === event.target.value); setLoteId(event.target.value); setPrecioUnitario(lote ? String(lote.precioVenta || 0) : ''); }}><option value="">{cargandoLotes ? 'Cargando lotes…' : 'Selecciona lote'}</option>{lotesDisponibles.map((lote) => <option key={lote.id} value={lote.id}>{lote.codigoLote} · {lote.cantidad} {productoSeleccionado?.unidadStock || 'unidades'} · vence {lote.fechaVencimiento}</option>)}</select></label>
-              <label>Presentación<select required value={presentacion} disabled={!productoId} onChange={(event) => seleccionarPresentacion(event.target.value as PresentacionVenta)}><option value="UNIDAD">Unidad · 1 {productoSeleccionado?.unidadStock || 'unidad'}</option><option value="BLISTER" disabled={!productoSeleccionado?.unidadesPorBlister}>Blíster · {productoSeleccionado?.unidadesPorBlister || 'sin equivalencia'} {productoSeleccionado?.unidadStock || 'unidades'}</option><option value="CAJA" disabled={!productoSeleccionado?.unidadesPorCaja}>Caja · {productoSeleccionado?.unidadesPorCaja || 'sin equivalencia'} {productoSeleccionado?.unidadStock || 'unidades'}</option></select></label>
+              <label>Lote disponible<select required value={loteId} disabled={!productoId || cargandoLotes} onChange={(event) => { const lote = lotesDisponibles.find((item) => String(item.id) === event.target.value); setLoteId(event.target.value); const precio = lote ? precioDe(lote, presentacion) : undefined; setPrecioUnitario(precio == null ? '' : String(precio)); }}><option value="">{cargandoLotes ? 'Cargando lotes…' : 'Selecciona lote'}</option>{lotesDisponibles.map((lote) => <option key={lote.id} value={lote.id}>{lote.codigoLote} · {lote.cantidad} {productoSeleccionado?.unidadStock || 'unidades'} · vence {lote.fechaVencimiento}</option>)}</select></label>
+              <label>Presentación<select required value={presentacion} disabled={!productoId || !loteSeleccionado} onChange={(event) => seleccionarPresentacion(event.target.value as PresentacionVenta)}><option value="UNIDAD">Unidad · 1 {productoSeleccionado?.unidadStock || 'unidad'}{loteSeleccionado?.precioVenta != null ? ` · S/ ${Number(loteSeleccionado.precioVenta).toFixed(2)}` : ' · precio pendiente'}</option><option value="BLISTER" disabled={!productoSeleccionado?.unidadesPorBlister || loteSeleccionado?.precioBlister == null}>Blíster · {productoSeleccionado?.unidadesPorBlister || 'sin equivalencia'} {productoSeleccionado?.unidadStock || 'unidades'}{loteSeleccionado?.precioBlister != null ? ` · S/ ${Number(loteSeleccionado.precioBlister).toFixed(2)}` : ' · precio pendiente'}</option><option value="CAJA" disabled={!productoSeleccionado?.unidadesPorCaja || loteSeleccionado?.precioCaja == null}>Caja · {productoSeleccionado?.unidadesPorCaja || 'sin equivalencia'} {productoSeleccionado?.unidadStock || 'unidades'}{loteSeleccionado?.precioCaja != null ? ` · S/ ${Number(loteSeleccionado.precioCaja).toFixed(2)}` : ' · precio pendiente'}</option></select></label>
               <label>Cantidad<input required type="number" min="1" step="1" value={cantidad} onChange={(event) => setCantidad(event.target.value)} /></label>
-              <label>Precio por presentación<input required type="number" min="0" step="0.01" value={precioUnitario} onChange={(event) => setPrecioUnitario(event.target.value)} /></label>
+              <label>Precio por presentación<input required readOnly type="number" min="0" step="0.01" value={precioUnitario} /></label>
               <label>Total de línea<input readOnly value={soles(Number(cantidad || 0) * Number(precioUnitario || 0))} /></label>
               <label>Método de pago<select required value={metodoPago} onChange={(event) => setMetodoPago(event.target.value)}><option value="EFECTIVO">Efectivo</option><option value="YAPE">Yape</option><option value="TARJETA">Tarjeta</option><option value="TRANSFERENCIA">Transferencia</option></select></label>
               <label>Tipo de venta<select required value={tipoVenta} onChange={(event) => setTipoVenta(event.target.value as TipoVenta)}><option value="SIN_RECETA">Venta libre</option><option value="CON_RECETA">Con receta</option></select></label>

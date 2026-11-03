@@ -129,7 +129,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             // Sesion cerrada o contrasena cambiada: el token queda invalidado aunque no expire
             long emitidoEn = claims.getIssuedAt() != null ? claims.getIssuedAt().getTime() : 0L;
-            if (tokenRevocadoOutputPort.estaRevocado(claims.getId(), claims.getSubject(), emitidoEn)) {
+            long expiraEn = claims.getExpiration().getTime();
+            if (tokenRevocadoOutputPort.estaRevocado(claims.getId(), claims.getSubject(), emitidoEn, expiraEn)) {
                 return false;
             }
 

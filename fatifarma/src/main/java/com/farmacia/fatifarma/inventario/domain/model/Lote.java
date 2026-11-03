@@ -1,7 +1,7 @@
 package com.farmacia.fatifarma.inventario.domain.model;
 
 import lombok.*;
-
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Getter
@@ -16,7 +16,9 @@ public class Lote {
     private Proveedor proveedor;
     private String codigoLote;
     private Integer cantidad;
-    private Double precioVenta;
+    private BigDecimal precioVenta;
+    private BigDecimal precioBlister;
+    private BigDecimal precioCaja;
     private LocalDate fechaVencimiento;
     private String usuarioRegistro;
     private String ubicacionAnaquel;

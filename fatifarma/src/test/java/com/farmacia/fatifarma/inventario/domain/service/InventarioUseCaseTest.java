@@ -9,6 +9,7 @@ import com.farmacia.fatifarma.inventario.ports.out.InventarioOutputPort;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -61,6 +62,7 @@ class InventarioUseCaseTest {
         InventarioUseCase useCase = new InventarioUseCase(outputPort);
         Lote lote = loteValido(12L);
         when(outputPort.buscarLotePorId(12L)).thenReturn(Optional.of(new Lote()));
+        when(outputPort.buscarProductoPorId(1L)).thenReturn(Optional.of(productoValido(1L)));
         when(outputPort.guardarLote(lote)).thenReturn(lote);
 
         assertSame(lote, useCase.actualizarLote(lote, PROPIETARIO));
@@ -105,6 +107,45 @@ class InventarioUseCaseTest {
         InventarioUseCase useCase = new InventarioUseCase(outputPort);
 
         assertThrows(IllegalArgumentException.class, () -> useCase.registrarCategoria(Categoria.builder().nombreCategoria(" ").build()));
+    }
+
+    @Test
+    void registraUnaSucursalConNombreNormalizado() {
+        InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
+        InventarioUseCase useCase = new InventarioUseCase(outputPort);
+        Sucursal sucursal = Sucursal.builder().nombreSucursal("  Fatifarma Centro  ").build();
+        when(outputPort.obtenerTodasLasSucursales()).thenReturn(List.of());
+        when(outputPort.guardarSucursal(sucursal)).thenReturn(sucursal);
+
+        assertSame(sucursal, useCase.registrarSucursal(sucursal, PROPIETARIO));
+        assertEquals("Fatifarma Centro", sucursal.getNombreSucursal());
+        verify(outputPort).guardarSucursal(sucursal);
+    }
+
+    @Test
+    void rechazaUnaSucursalConNombreDuplicadoSinDistinguirMayusculas() {
+        InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
+        InventarioUseCase useCase = new InventarioUseCase(outputPort);
+        when(outputPort.obtenerTodasLasSucursales()).thenReturn(List.of(
+                Sucursal.builder().nombreSucursal("Fatifarma Centro").build()
+        ));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> useCase.registrarSucursal(
+                Sucursal.builder().nombreSucursal(" fatifarma CENTRO ").build(), PROPIETARIO));
+
+        assertEquals("Ya existe una sucursal con ese nombre.", error.getMessage());
+        verify(outputPort, never()).guardarSucursal(any());
+    }
+
+    @Test
+    void soloElPropietarioPuedeRegistrarUnaSucursal() {
+        InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
+        InventarioUseCase useCase = new InventarioUseCase(outputPort);
+
+        assertThrows(com.farmacia.fatifarma.seguridad.domain.model.AccesoDenegadoException.class, () ->
+                useCase.registrarSucursal(Sucursal.builder().nombreSucursal("Fatifarma Centro").build(), TECNICA));
+
+        verify(outputPort, never()).guardarSucursal(any());
     }
 
     @Test
@@ -234,11 +275,11 @@ class InventarioUseCaseTest {
         InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
         InventarioUseCase useCase = new InventarioUseCase(outputPort);
         Lote lote = loteValido(null);
-        lote.setPrecioVenta(-0.01);
+        lote.setPrecioVenta(new BigDecimal("-0.01"));
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> useCase.ingresarLote(lote, TECNICA));
 
-        assertEquals("El precio de venta debe ser cero o mayor.", error.getMessage());
+        assertEquals("El precio por unidad debe ser cero o mayor.", error.getMessage());
         verify(outputPort, never()).guardarLote(any());
     }
 
@@ -294,7 +335,9 @@ class InventarioUseCaseTest {
                     () -> new InventarioUseCase(mock(InventarioOutputPort.class)).ingresarLote(lote, TECNICA),
                     "Debe rechazar cantidad de lote " + negativo);
         }
-        for (Double precioNegativo : List.of(-0.01, -1.0, -40.0, -99999.0)) {
+        for (BigDecimal precioNegativo : List.of(
+                new BigDecimal("-0.01"), new BigDecimal("-1.00"),
+                new BigDecimal("-40.00"), new BigDecimal("-99999.00"))) {
             Lote lote = loteValido(null);
             lote.setPrecioVenta(precioNegativo);
             assertThrows(IllegalArgumentException.class,
@@ -327,7 +370,7 @@ class InventarioUseCaseTest {
                 .proveedor(Proveedor.builder().id(3L).build())
                 .codigoLote("LOTE-01")
                 .cantidad(5)
-                .precioVenta(10.0)
+                .precioVenta(new BigDecimal("10.00"))
                 .fechaVencimiento(LocalDate.now().plusYears(1))
                 .usuarioRegistro("administrador")
                 .build();

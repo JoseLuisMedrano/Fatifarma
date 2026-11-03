@@ -31,6 +31,15 @@ services:
         fromDatabase:
           name: fatifarma-db
           property: password
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: fatifarma-redis
+          property: connectionString
+  - type: keyvalue
+    name: fatifarma-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
 
 databases:
   - name: fatifarma-db

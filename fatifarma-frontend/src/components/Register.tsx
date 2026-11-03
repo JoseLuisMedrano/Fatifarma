@@ -18,7 +18,7 @@ export const Register: React.FC<RegisterProps> = ({ onNavigate }) => {
   const [passwordVisible, setPasswordVisible] = useState<boolean>(false);
   const [confirmarPasswordVisible, setConfirmarPasswordVisible] = useState<boolean>(false);
   
-  // El rol lo impone el servidor: el cliente solo completa sus datos
+  // El rol lo determina el servidor según si es la primera cuenta registrada
   const [errorPaso, setErrorPaso] = useState<string>('');
   const [errorRol, setErrorRol] = useState<string>('');
   const [mensajeExito, setMensajeExito] = useState<string>('');
@@ -57,8 +57,7 @@ const manejarFinalizarRegistro = async (e: React.FormEvent) => {
 
     setRegistrando(true);
     try {
-      // El rol no se elige aqui: el servidor lo impone (TECNICA) para que un registro
-      // publico no pueda crear cuentas de PROPIETARIO o FARMACEUTICO.
+      // El servidor decide el rol según si es la primera cuenta; el cliente no puede elegirlo.
       const payload = {
         nombre: nombre,
         email: email,
@@ -208,19 +207,18 @@ const manejarFinalizarRegistro = async (e: React.FormEvent) => {
               </div>
 
 <h2 className="form-title">Perfil de la cuenta</h2>
-                <p className="form-subtitle">Todo registro nace como Técnica en Farmacia. El propietario puede elevar tu perfil desde el sistema.</p>
+                <p className="form-subtitle">La primera cuenta será Propietario. Las siguientes serán Técnica y el propietario podrá ajustar sus perfiles.</p>
 
                 <form onSubmit={manejarFinalizarRegistro}>
                   <div className="role-cards-stack">
 
-                    {/* El rol no lo elige el cliente: el servidor impone el minimo permiso (TECNICA) */}
                     <label className="role-card-label">
                       <input type="radio" name="rol" checked readOnly />
                       <div className="role-card-inner">
-                        <span className="role-icon">💊</span>
+                        <span className="role-icon">⚙️</span>
                         <div className="role-description">
-                          <strong>Técnica en Farmacia</strong>
-                          <span>Operación en caja registradora y despacho de ventas estándar.</span>
+                          <strong>Perfil asignado automáticamente</strong>
+                          <span>El sistema asigna Propietario a la primera cuenta y Técnica a las siguientes.</span>
                         </div>
                       </div>
                     </label>
