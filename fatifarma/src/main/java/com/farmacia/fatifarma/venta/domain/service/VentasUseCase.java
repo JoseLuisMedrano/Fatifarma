@@ -11,6 +11,8 @@ import com.farmacia.fatifarma.venta.ports.out.VentasOutputPort;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 public class VentasUseCase implements VentasInputPort {
 
@@ -113,19 +115,29 @@ public class VentasUseCase implements VentasInputPort {
         venta.getDetalles().forEach(detalle -> {
             if (detalle.getLoteId() == null || textoVacio(detalle.getProductoNombre())
                     || detalle.getCantidad() == null || detalle.getCantidad() <= 0
-                    || detalle.getPrecioUnitario() == null || !Double.isFinite(detalle.getPrecioUnitario()) || detalle.getPrecioUnitario() < 0
                     || textoVacio(detalle.getPresentacionVenta())
                     || detalle.getUnidadesPorPresentacion() == null || detalle.getUnidadesPorPresentacion() <= 0) {
                 throw new IllegalArgumentException("Cada producto requiere lote, presentación, cantidad y precio válidos.");
             }
             exigirLongitud(detalle.getPresentacionVenta(), 20, "La presentación vendida");
             exigirLongitud(detalle.getProductoNombre(), 255, "El nombre del producto");
+            String presentacion = detalle.getPresentacionVenta().trim().toUpperCase();
+            detalle.setPresentacionVenta(presentacion);
+            BigDecimal precioConfigurado = ventasOutputPort.precioPorPresentacion(
+                            detalle.getLoteId(), presentacion)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "El lote no tiene un precio configurado para la presentación "
+                                    + detalle.getPresentacionVenta() + "."));
+            if (precioConfigurado.signum() < 0) {
+                throw new IllegalStateException("El lote tiene un precio configurado no válido.");
+            }
+            detalle.setPrecioUnitario(precioConfigurado.setScale(2, RoundingMode.UNNECESSARY));
         });
 
-        double sumaTotal = venta.getDetalles().stream()
-                .mapToDouble(d -> d.getCantidad() * d.getPrecioUnitario())
-                .sum();
-
+        BigDecimal sumaTotal = venta.getDetalles().stream()
+                .map(d -> d.getPrecioUnitario().multiply(BigDecimal.valueOf(d.getCantidad())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.UNNECESSARY);
         venta.setTotal(sumaTotal);
 
         // 4. Sellar la fecha del comprobante emitido (Boleta o Factura)

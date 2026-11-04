@@ -11,6 +11,8 @@ import com.farmacia.fatifarma.seguridad.domain.model.AccesoDenegadoException;
 import com.farmacia.fatifarma.seguridad.domain.model.Actor;
 
 import java.util.List;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 public class InventarioUseCase implements InventarioInputPort {
     private final InventarioOutputPort inventarioOutputPort;
@@ -169,11 +171,36 @@ public class InventarioUseCase implements InventarioInputPort {
         if (lote.getCantidad() == null || lote.getCantidad() <= 0) {
             throw new IllegalArgumentException("La cantidad del lote debe ser mayor a cero.");
         }
-        if (lote.getPrecioVenta() == null || !Double.isFinite(lote.getPrecioVenta()) || lote.getPrecioVenta() < 0) {
-            throw new IllegalArgumentException("El precio de venta debe ser cero o mayor.");
+        lote.setPrecioVenta(validarPrecio(lote.getPrecioVenta(), "El precio por unidad", true));
+        lote.setPrecioBlister(validarPrecio(lote.getPrecioBlister(), "El precio por blíster", false));
+        lote.setPrecioCaja(validarPrecio(lote.getPrecioCaja(), "El precio por caja", false));
+        Producto producto = inventarioOutputPort.buscarProductoPorId(lote.getProducto().getId())
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró el medicamento seleccionado."));
+        if (producto.getUnidadesPorBlister() != null && lote.getPrecioBlister() == null) {
+            throw new IllegalArgumentException("Configura el precio por blíster para este medicamento.");
+        }
+        if (producto.getUnidadesPorCaja() != null && lote.getPrecioCaja() == null) {
+            throw new IllegalArgumentException("Configura el precio por caja para este medicamento.");
         }
         if (lote.getFechaVencimiento() == null) {
             throw new IllegalArgumentException("La fecha de vencimiento es obligatoria.");
+        }
+    }
+
+    private BigDecimal validarPrecio(BigDecimal precio, String campo, boolean obligatorio) {
+        if (precio == null) {
+            if (obligatorio) {
+                throw new IllegalArgumentException(campo + " es obligatorio.");
+            }
+            return null;
+        }
+        if (precio.signum() < 0) {
+            throw new IllegalArgumentException(campo + " debe ser cero o mayor.");
+        }
+        try {
+            return precio.setScale(2, RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException(campo + " admite como máximo dos decimales.");
         }
     }
 
@@ -201,6 +228,24 @@ public class InventarioUseCase implements InventarioInputPort {
     @Override
     public List<Sucursal> listarSucursales() {
         return inventarioOutputPort.obtenerTodasLasSucursales();
+    }
+
+    @Override
+    public Sucursal registrarSucursal(Sucursal sucursal, Actor actor) {
+        if (actor == null || !actor.esPropietario()) {
+            throw new AccesoDenegadoException("Solo el propietario puede registrar sucursales.");
+        }
+        if (sucursal == null) {
+            throw new IllegalArgumentException("El nombre de la sucursal es obligatorio.");
+        }
+        String nombre = exigirTexto(sucursal.getNombreSucursal(), "El nombre de la sucursal", 100);
+        boolean existente = inventarioOutputPort.obtenerTodasLasSucursales().stream()
+                .anyMatch(actual -> actual.getNombreSucursal().equalsIgnoreCase(nombre));
+        if (existente) {
+            throw new IllegalArgumentException("Ya existe una sucursal con ese nombre.");
+        }
+        sucursal.setNombreSucursal(nombre);
+        return inventarioOutputPort.guardarSucursal(sucursal);
     }
 
     @Override

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { normalizarFechaVenta } from '../services/fechaVenta';
 
 interface DetalleVentaHistorial {
   cantidad?: number;
@@ -25,7 +26,7 @@ interface ComprobanteHistorial {
 
 interface VentaHistorial {
   id?: number;
-  fechaVenta?: string;
+  fechaVenta?: string | number[];
   total?: number;
   Total?: number;
   tipoVenta?: string;
@@ -191,7 +192,7 @@ const HistorialVentas: React.FC = () => {
               {ventasFiltradas.map((venta) => (
                 <tr key={venta.id}>
                   <td><strong>{venta.id}</strong></td>
-                  <td>{venta.fechaVenta ? venta.fechaVenta.slice(0, 16).replace('T', ' ') : '—'}</td>
+                  <td>{normalizarFechaVenta(venta.fechaVenta).slice(0, 16).replace('T', ' ') || '—'}</td>
                   <td>
                     <span className={`historial-tipo-pill ${venta.tipoVenta === 'CON_RECETA' ? 'es-receta' : 'es-libre'}`}>
                       {venta.tipoVenta === 'CON_RECETA' ? 'Con receta' : 'Libre'}

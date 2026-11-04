@@ -1,6 +1,7 @@
 package com.farmacia.fatifarma.venta.adapters.out.persistence;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import lombok.*;
 
 @Entity
@@ -24,8 +25,8 @@ public class DetalleVentaEntity {
     @Column(nullable = false)
     private Integer cantidad;
 
-    @Column(name = "precio_unitario", nullable = false)
-    private Double precioUnitario;
+    @Column(name = "precio_unitario", nullable = false, precision = 12, scale = 2)
+    private BigDecimal precioUnitario;
 
     @Column(name = "presentacion_venta", length = 20)
     private String presentacionVenta;

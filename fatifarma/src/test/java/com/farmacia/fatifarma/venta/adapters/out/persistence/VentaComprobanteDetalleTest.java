@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -105,7 +106,7 @@ class VentaComprobanteDetalleTest {
                 .detalles(new ArrayList<>())
                 .tipoVenta("SIN_RECETA")
                 .fechaVenta(LocalDateTime.now())
-                .total(10.0)
+                .total(new BigDecimal("10.00"))
                 .metodoPago("EFECTIVO")
                 .build();
         entityManager.persist(cliente);

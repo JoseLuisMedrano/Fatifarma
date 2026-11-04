@@ -1,6 +1,7 @@
 package com.farmacia.fatifarma.venta.domain.model;
 
 import lombok.*;
+import java.math.BigDecimal;
 
 @Getter
 @Setter
@@ -12,7 +13,7 @@ public class DetalleVenta {
     private Long loteId;
     private String productoNombre;
     private Integer cantidad;
-    private Double precioUnitario;
+    private BigDecimal precioUnitario;
     private String presentacionVenta;
     private Integer unidadesPorPresentacion;
 }

@@ -2,9 +2,11 @@ package com.farmacia.fatifarma.seguridad.adapters.out.persistence;
 
 import com.farmacia.fatifarma.seguridad.domain.model.Rol;
 import com.farmacia.fatifarma.seguridad.domain.model.Usuario;
+import com.farmacia.fatifarma.seguridad.domain.model.Actor;
 import com.farmacia.fatifarma.seguridad.ports.out.UsuarioOutputPort;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -20,7 +22,9 @@ public class MySQLUsuarioAdapter implements UsuarioOutputPort {
 
     @Override
     public Usuario guardar(Usuario usuario) {
-        RolEntity rol = rolRepository.getReferenceById(usuario.getRol().getId());
+        String nombreRol = usuario.getRol().getNombrerol();
+        RolEntity rol = rolRepository.findByNombreRol(nombreRol)
+                .orElseThrow(() -> new IllegalStateException("El rol " + nombreRol + " no está configurado."));
         UsuarioEntity entity = UsuarioEntity.builder()
                 .id(usuario.getId())
                 .rol(rol)
@@ -37,8 +41,36 @@ public class MySQLUsuarioAdapter implements UsuarioOutputPort {
     }
 
     @Override
+    public Optional<Usuario> buscarPorId(Long id) {
+        return usuarioRepository.findById(id).map(MySQLUsuarioAdapter::toDomain);
+    }
+
+    @Override
     public boolean existePorEmail(String email) {
         return usuarioRepository.existsByEmail(email);
+    }
+
+    @Override
+    public long contarUsuarios() {
+        return usuarioRepository.count();
+    }
+
+    @Override
+    public long contarPorRol(String rol) {
+        return usuarioRepository.countByRol_NombreRol(rol);
+    }
+
+    @Override
+    public void bloquearGestionUsuarios() {
+        rolRepository.bloquearPorNombre(Actor.ROL_TECNICA)
+                .orElseThrow(() -> new IllegalStateException("El rol TECNICA no está configurado."));
+    }
+
+    @Override
+    public List<Usuario> listarTodos() {
+        return usuarioRepository.findAllByOrderByIdAsc().stream()
+                .map(MySQLUsuarioAdapter::toDomain)
+                .toList();
     }
 
     private static Usuario toDomain(UsuarioEntity entity) {

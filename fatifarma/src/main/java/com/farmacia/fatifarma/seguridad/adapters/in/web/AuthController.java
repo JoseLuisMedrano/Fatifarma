@@ -38,7 +38,7 @@ public class AuthController {
             Usuario nuevoUsuario = seguridadInputPort.registrarUsuario(solicitud.aUsuario());
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                     "mensaje", "Usuario registrado con éxito.",
-                    "usuario", nuevoUsuario
+                    "usuario", UsuarioRespuesta.desde(nuevoUsuario)
             ));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));

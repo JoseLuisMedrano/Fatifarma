@@ -8,5 +8,8 @@ public interface SpringDataTokenRevocado extends JpaRepository<TokenRevocadoEnti
 
     boolean existsByEmailUsuarioAndRevocadoEnMsGreaterThan(String emailUsuario, long limiteEnMs);
 
+    java.util.Optional<TokenRevocadoEntity> findFirstByEmailUsuarioAndAmbitoAndExpiraEnMsGreaterThanOrderByRevocadoEnMsDesc(
+            String emailUsuario, String ambito, long ahoraEnMs);
+
     long deleteByExpiraEnMsLessThanEqual(long limiteEnMs);
 }

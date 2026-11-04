@@ -25,5 +25,6 @@ public interface InventarioInputPort {
     List<Categoria> listarCategorias();
     Categoria registrarCategoria(Categoria categoria);
     List<Sucursal> listarSucursales();
+    Sucursal registrarSucursal(Sucursal sucursal, Actor actor);
     List<Proveedor> listarProveedores();
 }

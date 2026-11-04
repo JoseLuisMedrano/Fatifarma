@@ -2,6 +2,7 @@ package com.farmacia.fatifarma.seguridad.domain.service;
 
 import com.farmacia.fatifarma.seguridad.adapters.out.security.LoginAttemptService;
 import com.farmacia.fatifarma.seguridad.domain.model.CodigoRecuperacion;
+import com.farmacia.fatifarma.seguridad.domain.model.Actor;
 import com.farmacia.fatifarma.seguridad.domain.model.ResultadoLogin;
 import com.farmacia.fatifarma.seguridad.domain.model.Rol;
 import com.farmacia.fatifarma.seguridad.domain.model.Usuario;
@@ -22,7 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -65,29 +68,100 @@ class AuthUseCaseTest {
                         .build());
     }
 
-    /**
-     * El registro es publico: si el rol viniera del cuerpo, cualquiera podria crear una
-     * cuenta de PROPIETARIO sin autenticarse. El servidor impone siempre TECNICA.
-     */
     @Test
-    void elRegistroImponeElRolMinimoEIgnoraElQuePideElCliente() {
+    void elPrimerRegistroEsPropietarioAunqueElClienteSoliciteOtroRol() {
         Usuario solicitud = new Usuario();
         solicitud.setEmail("nuevo@fatifarma.com");
         solicitud.setNombre("Nuevo Usuario");
         solicitud.setPassword("Clave123!");
         solicitud.setRol(Rol.builder().id(1L).nombrerol("PROPIETARIO").build());
+        when(usuarioOutputPort.contarUsuarios()).thenReturn(0L);
         when(passwordEncoderOutputPort.encode("Clave123!")).thenReturn(HASH);
         when(usuarioOutputPort.guardar(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
 
         Usuario guardado = authUseCase.registrarUsuario(solicitud);
 
-        assertEquals(3L, guardado.getRol().getId());
-        assertEquals("TECNICA", guardado.getRol().getNombrerol());
+        assertEquals("PROPIETARIO", guardado.getRol().getNombrerol());
 
         ArgumentCaptor<Usuario> capturado = ArgumentCaptor.forClass(Usuario.class);
         verify(usuarioOutputPort).guardar(capturado.capture());
-        assertEquals("TECNICA", capturado.getValue().getRol().getNombrerol(),
-                "Lo que se guarda debe llevar el rol impuesto por el servidor");
+        assertEquals("PROPIETARIO", capturado.getValue().getRol().getNombrerol());
+    }
+
+    @Test
+    void losRegistrosPosterioresNacenComoTecnicaAunqueElClienteSolicitePropietario() {
+        Usuario solicitud = new Usuario();
+        solicitud.setEmail("nuevo@fatifarma.com");
+        solicitud.setNombre("Nuevo Usuario");
+        solicitud.setPassword("Clave123!");
+        solicitud.setRol(Rol.builder().nombrerol("PROPIETARIO").build());
+        when(usuarioOutputPort.contarUsuarios()).thenReturn(1L);
+        when(passwordEncoderOutputPort.encode("Clave123!")).thenReturn(HASH);
+        when(usuarioOutputPort.guardar(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        Usuario guardado = authUseCase.registrarUsuario(solicitud);
+
+        assertEquals("TECNICA", guardado.getRol().getNombrerol());
+    }
+
+    @Test
+    void propietarioPuedeCambiarElRolDeOtroUsuarioYRevocaSuSesion() {
+        Actor propietario = new Actor(1L, EMAIL, Actor.ROL_PROPIETARIO);
+        Usuario tecnica = Usuario.builder()
+                .id(2L)
+                .nombre("Técnica")
+                .email("tecnica@fatifarma.com")
+                .password(HASH)
+                .rol(Rol.builder().nombrerol(Actor.ROL_TECNICA).build())
+                .build();
+        when(usuarioOutputPort.buscarPorId(2L)).thenReturn(Optional.of(tecnica));
+        when(usuarioOutputPort.guardar(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
+
+        Usuario actualizado = authUseCase.cambiarRol(propietario, 2L, Actor.ROL_FARMACEUTICO);
+
+        assertEquals(Actor.ROL_FARMACEUTICO, actualizado.getRol().getNombrerol());
+        verify(tokenRevocadoOutputPort).revocarTodosLosTokensDe(
+                eq("tecnica@fatifarma.com"), anyLong());
+    }
+
+    @Test
+    void propietarioNoPuedeQuitarseSuPropioRol() {
+        Actor propietario = new Actor(1L, EMAIL, Actor.ROL_PROPIETARIO);
+        Usuario cuenta = Usuario.builder()
+                .id(1L)
+                .email(EMAIL)
+                .rol(Rol.builder().nombrerol(Actor.ROL_PROPIETARIO).build())
+                .build();
+        when(usuarioOutputPort.buscarPorId(1L)).thenReturn(Optional.of(cuenta));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> authUseCase.cambiarRol(propietario, 1L, Actor.ROL_TECNICA));
+        verify(usuarioOutputPort, never()).guardar(any());
+    }
+
+    @Test
+    void noPermiteDejarAlSistemaSinPropietario() {
+        Actor propietario = new Actor(1L, EMAIL, Actor.ROL_PROPIETARIO);
+        Usuario cuenta = Usuario.builder()
+                .id(2L)
+                .email("otro@fatifarma.com")
+                .rol(Rol.builder().nombrerol(Actor.ROL_PROPIETARIO).build())
+                .build();
+        when(usuarioOutputPort.buscarPorId(2L)).thenReturn(Optional.of(cuenta));
+        when(usuarioOutputPort.contarPorRol(Actor.ROL_PROPIETARIO)).thenReturn(1L);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> authUseCase.cambiarRol(propietario, 2L, Actor.ROL_TECNICA));
+        verify(usuarioOutputPort, never()).guardar(any());
+    }
+
+    @Test
+    void soloElPropietarioPuedeConsultarLasCuentas() {
+        Actor tecnica = new Actor(2L, "tecnica@fatifarma.com", Actor.ROL_TECNICA);
+
+        assertThrows(com.farmacia.fatifarma.seguridad.domain.model.AccesoDenegadoException.class,
+                () -> authUseCase.listarUsuarios(tecnica));
+        verify(usuarioOutputPort, never()).listarTodos();
     }
 
     @Test

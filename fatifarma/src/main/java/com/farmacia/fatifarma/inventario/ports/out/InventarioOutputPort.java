@@ -21,5 +21,6 @@ public interface InventarioOutputPort {
     List<Categoria> obtenerTodasLasCategorias();
     Categoria guardarCategoria(Categoria categoria);
     List<Sucursal> obtenerTodasLasSucursales();
+    Sucursal guardarSucursal(Sucursal sucursal);
     List<Proveedor> obtenerTodosLosProveedores();
 }

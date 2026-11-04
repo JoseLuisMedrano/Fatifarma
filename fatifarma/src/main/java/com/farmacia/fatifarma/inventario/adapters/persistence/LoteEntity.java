@@ -1,5 +1,6 @@
 package com.farmacia.fatifarma.inventario.adapters.persistence;
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.*;
 
@@ -33,8 +34,14 @@ public class LoteEntity {
     @Column(nullable = false)
     private Integer cantidad;
 
-    @Column(name = "precio_venta", nullable = false)
-    private Double precioVenta;
+    @Column(name = "precio_venta", nullable = false, precision = 12, scale = 2)
+    private BigDecimal precioVenta;
+
+    @Column(name = "precio_blister", precision = 12, scale = 2)
+    private BigDecimal precioBlister;
+
+    @Column(name = "precio_caja", precision = 12, scale = 2)
+    private BigDecimal precioCaja;
 
     @Column(name = "fecha_vencimiento", nullable = false)
     private LocalDate fechaVencimiento;

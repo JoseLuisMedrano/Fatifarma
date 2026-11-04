@@ -5,6 +5,7 @@ import com.farmacia.fatifarma.seguridad.domain.model.Usuario;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 
 @Getter
@@ -23,6 +24,6 @@ public class Venta {
     private String tipoVenta;
     private LocalDateTime fechaVenta;
     @JsonProperty("total")
-    private Double Total;
+    private BigDecimal Total;
     private String metodoPago;
 }

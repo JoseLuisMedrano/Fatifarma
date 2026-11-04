@@ -98,7 +98,7 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void rechazaTokenRevocadoPorCierreDeSesion() throws Exception {
-        when(tokenRevocadoOutputPort.estaRevocado(eq("jti-revocado"), anyString(), anyLong())).thenReturn(true);
+        when(tokenRevocadoOutputPort.estaRevocado(eq("jti-revocado"), anyString(), anyLong(), anyLong())).thenReturn(true);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Cookie", JwtAuthenticationFilter.COOKIE_TOKEN + "=" + tokenCon("jti-revocado"));
@@ -112,7 +112,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void rechazaTokenInvalidoPorCambioDeContrasena() throws Exception {
         // Ambito USUARIO: cualquier token emitido antes del cambio queda invalido
-        when(tokenRevocadoOutputPort.estaRevocado(anyString(), anyString(), anyLong())).thenReturn(true);
+        when(tokenRevocadoOutputPort.estaRevocado(anyString(), anyString(), anyLong(), anyLong())).thenReturn(true);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer " + tokenCon(UUID.randomUUID().toString()));
