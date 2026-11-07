@@ -1,0 +1,256 @@
+.register-wrapper {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  min-height: 100vh !important;
+  width: 100vw !important;
+  background-color: #f4f5f7 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.register-card {
+  width: 550px !important;
+  background: #ffffff !important;
+  border-radius: 12px !important;
+  border: 1px solid #dfe1e6 !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05) !important;
+  padding: 30px 45px 40px 45px !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.step-container {
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.top-navigation {
+  width: 100% !important;
+  display: flex !important;
+  justify-content: flex-start !important;
+  margin-bottom: 5px !important;
+}
+
+.btn-back-arrow {
+  background: none !important;
+  border: none !important;
+  color: #172b4d !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 0 !important;
+}
+
+.btn-back-arrow .arrow {
+  font-size: 24px !important;
+  line-height: 0 !important;
+}
+
+.register-content {
+  text-align: center !important;
+  width: 100% !important;
+}
+
+.avatar-icon-container {
+  display: flex !important;
+  justify-content: center !important;
+  margin-bottom: 12px !important;
+}
+
+.avatar-blue-circle {
+  position: relative !important;
+  width: 75px !important;
+  height: 75px !important;
+  color: #0052cc !important;
+}
+
+.avatar-svg {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.plus-badge {
+  position: absolute !important;
+  bottom: 2px !important;
+  right: 2px !important;
+  background: #0052cc !important;
+  color: #ffffff !important;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 50% !important;
+  border: 3px solid #ffffff !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+
+.form-title {
+  font-size: 24px !important;
+  font-weight: 800 !important;
+  color: #0052cc !important;
+  margin: 0 0 6px 0 !important;
+}
+
+.form-subtitle {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #0052cc !important;
+  margin: 0 0 25px 0 !important;
+}
+
+.input-field-box {
+  width: 100% !important;
+  height: 46px !important;
+  border: 1px solid #a5adba !important;
+  border-radius: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  padding: 0 15px !important;
+  margin-bottom: 16px !important;
+  box-sizing: border-box !important;
+  background-color: #ffffff !important;
+}
+
+.field-icon {
+  font-size: 18px !important;
+  color: #5e6c84 !important;
+  margin-right: 12px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.custom-input {
+  flex: 1 !important;
+  border: none !important;
+  outline: none !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: #172b4d !important;
+}
+
+.password-toggle {
+  width: 32px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: #5e6c84 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+
+.password-toggle:hover {
+  color: #0052cc !important;
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid #0052cc !important;
+  outline-offset: 2px !important;
+  border-radius: 4px !important;
+}
+
+.password-toggle svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+
+.custom-input::placeholder {
+  color: #0052cc !important;
+  opacity: 0.8 !important;
+  font-weight: 600 !important;
+}
+
+.validation-alert-text {
+  color: #ca3521 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  margin: 10px 0 !important;
+  text-align: left !important;
+  display: block !important;
+}
+
+.btn-submit-blue {
+  width: 100% !important;
+  height: 46px !important;
+  background-color: #0080ff !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 8px !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  margin-top: 10px !important;
+}
+
+.btn-submit-blue:hover {
+  background-color: #0066cc !important;
+}
+
+.role-cards-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  margin-bottom: 20px !important;
+  text-align: left !important;
+}
+
+.role-card-label {
+  border: 1px solid #dfe1e6 !important;
+  border-radius: 8px !important;
+  padding: 10px 15px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 15px !important;
+  cursor: pointer !important;
+}
+
+.role-card-label:hover {
+  border-color: #0052cc !important;
+  background-color: #f9faff !important;
+}
+
+.role-card-inner {
+  display: flex !important;
+  align-items: center !important;
+  gap: 15px !important;
+}
+
+.role-icon {
+  font-size: 20px !important;
+  background: #f4f5f7 !important;
+  width: 36px !important;
+  height: 36px !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  border-radius: 6px !important;
+}
+
+.role-description strong {
+  display: block !important;
+  font-size: 14px !important;
+  color: #172b4d !important;
+}
+
+.role-description span {
+  font-size: 11px !important;
+  color: #6b778c !important;
+}
+
+.success-alert-text {
+  color: #006644 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  margin-bottom: 12px !important;
+}

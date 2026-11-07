@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: fatifarma-db
+    environment:
+      POSTGRES_DB: db_fatifarma_central
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d db_fatifarma_central"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./fatifarma
+    container_name: fatifarma-backend
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/db_fatifarma_central?sslmode=disable
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+      - FATIFARMA_JWT_SECRET=Zk3vQ9tLw2XpR8nB5mYcH7dJf4sGa1UeKo6iVxTq0NzWlMbEyC9rAhPuDgS2jF8t
+
+  frontend:
+    build: ./fatifarma-frontend
+    container_name: fatifarma-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

@@ -1,0 +1,13 @@
+/* RESETEO TOTAL PERIMETRAL PARA REACT + VITE */
+html, body, #root {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  min-height: 100vh !important;
+  background-color: #f4f5f7 !important; /* El color gris claro de fondo de tus wireframes */
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+}
