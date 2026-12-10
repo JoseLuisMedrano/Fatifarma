@@ -79,20 +79,21 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/v1/inventario/categorias",
                                 "/api/v1/inventario/lotes"
-                        ).hasAnyAuthority("ROLE_PROPIETARIO", "ROLE_FARMACEUTICO")
+                        ).hasRole("PROPIETARIO")
                         .requestMatchers(HttpMethod.POST, "/api/v1/inventario/sucursales").hasRole("PROPIETARIO")
                         .requestMatchers(
                                 "/api/v1/inventario/modificar/**",
                                 "/api/v1/inventario/proveedores/**"
-                        ).hasAnyAuthority("ROLE_PROPIETARIO", "ROLE_FARMACEUTICO")
+                        ).hasRole("PROPIETARIO")
 
-                        .requestMatchers(HttpMethod.POST, "/api/v1/ventas").hasAnyRole("PROPIETARIO", "TECNICA")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ventas").hasAnyRole("PROPIETARIO", "FARMACEUTICO", "TECNICA")
                         .requestMatchers(HttpMethod.GET, "/api/v1/ventas/**").hasAnyRole("PROPIETARIO", "FARMACEUTICO", "TECNICA")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/ventas/**").hasAnyRole("PROPIETARIO", "FARMACEUTICO", "TECNICA")
 
                         .requestMatchers("/api/v1/reportes/financieros/**").hasRole("PROPIETARIO")
                         .requestMatchers("/api/v1/reportes/diarios/**").hasAnyRole("PROPIETARIO", "FARMACEUTICO")
 
+                        .requestMatchers("/api/v1/auditoria", "/api/v1/auditoria/**").hasRole("PROPIETARIO")
                         .requestMatchers("/api/v1/usuarios", "/api/v1/usuarios/**").hasRole("PROPIETARIO")
                         .anyRequest().hasAnyRole("PROPIETARIO", "FARMACEUTICO")
                 )

@@ -12,6 +12,7 @@ import com.farmacia.fatifarma.seguridad.domain.model.Usuario;
 import com.farmacia.fatifarma.venta.domain.model.Cliente;
 import com.farmacia.fatifarma.venta.domain.model.Comprobante;
 import com.farmacia.fatifarma.venta.domain.model.DetalleVenta;
+import com.farmacia.fatifarma.venta.domain.model.EtapaVenta;
 import com.farmacia.fatifarma.venta.domain.model.Receta;
 import com.farmacia.fatifarma.venta.domain.model.Venta;
 import com.farmacia.fatifarma.venta.ports.out.VentasOutputPort;
@@ -23,6 +24,7 @@ import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Component
@@ -175,8 +177,14 @@ public class MySQLVentasAdapter implements VentasOutputPort{
     @Override
     @Transactional
     public Venta guardar(Venta venta) {
+        return guardar(venta, etapa -> { });
+    }
+
+    @Override
+    @Transactional
+    public Venta guardar(Venta venta, Consumer<EtapaVenta> registrarEtapa) {
         for (DetalleVenta detalle : venta.getDetalles()) {
-            LoteEntity lote = loteRepository.findById(detalle.getLoteId())
+            LoteEntity lote = loteRepository.findByIdForUpdate(detalle.getLoteId())
                     .orElseThrow(() -> new IllegalArgumentException("El lote seleccionado ya no existe."));
             Integer factorConfigurado = switch (detalle.getPresentacionVenta().toUpperCase()) {
                 case PRESENTACION_UNIDAD -> 1;
@@ -201,6 +209,7 @@ public class MySQLVentasAdapter implements VentasOutputPort{
             detalle.setProductoNombre(lote.getProducto().getNombre());
             loteRepository.save(lote);
         }
+        registrarEtapa.accept(EtapaVenta.STOCK_VALIDADO_Y_ACTUALIZADO);
 
         // 1. Traducir el objeto Domain Puro a una Entity de JPA
         VentaEntity entityAGuardar = Ventasmapper.toEntity(venta);
@@ -216,14 +225,17 @@ public class MySQLVentasAdapter implements VentasOutputPort{
         // 3. Guardar la cabecera (Venta + Comprobante) y despues sus lineas de detalle:
         //    detalle_ventas.venta_id es obligatorio y solo existe cuando la venta ya tiene id
         VentaEntity entityGuardada = springDataVentaRepository.save(entityAGuardar);
+        registrarEtapa.accept(EtapaVenta.VENTA_CABECERA_GUARDADA);
         for (DetalleVentaEntity detalle : entityGuardada.getDetalles()) {
             detalle.setVenta(entityGuardada);
             entityManager.persist(detalle);
         }
+        registrarEtapa.accept(EtapaVenta.DETALLES_GUARDADOS);
 
         // 4. Con el id del comprobante ya escrito se guarda su detalle: facturas o boletas
         if (entityGuardada.getComprobante() != null) {
             guardarDetalle(entityGuardada.getComprobante(), venta.getComprobante());
+            registrarEtapa.accept(EtapaVenta.COMPROBANTE_GUARDADO);
         }
 
         // 5. Traducir de vuelta el resultado a un objeto Domain Puro para el UseCase

@@ -29,6 +29,8 @@ services:
       - SPRING_DATASOURCE_USERNAME=root
       - SPRING_DATASOURCE_PASSWORD=root
       - FATIFARMA_JWT_SECRET=Zk3vQ9tLw2XpR8nB5mYcH7dJf4sGa1UeKo6iVxTq0NzWlMbEyC9rAhPuDgS2jF8t
+      - FATIFARMA_JWT_EXPIRATION_MS=14400000
+      - FATIFARMA_COOKIE_SECURE=false
 
   frontend:
     build: ./fatifarma-frontend

@@ -102,6 +102,21 @@ class InventarioUseCaseTest {
     }
 
     @Test
+    void rechazaUnLoteConFechaDeVencimientoPasada() {
+        InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
+        InventarioUseCase useCase = new InventarioUseCase(outputPort);
+        Lote lote = loteValido(null);
+        lote.setFechaVencimiento(LocalDate.now().minusDays(1));
+        when(outputPort.buscarProductoPorId(1L)).thenReturn(Optional.of(productoValido(1L)));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> useCase.ingresarLote(lote, TECNICA));
+
+        assertEquals("No se puede registrar un lote con fecha de vencimiento vencida.", error.getMessage());
+        verify(outputPort, never()).guardarLote(any());
+    }
+
+    @Test
     void rechazaUnaCategoriaSinNombre() {
         InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
         InventarioUseCase useCase = new InventarioUseCase(outputPort);
@@ -155,6 +170,24 @@ class InventarioUseCaseTest {
         Proveedor proveedor = Proveedor.builder().ruc("12345678901").razonsocial("Distribuidora").telefono("123456789").email(" ").build();
 
         assertThrows(IllegalArgumentException.class, () -> useCase.registrarProveedor(proveedor));
+    }
+
+    @Test
+    void rechazaUnProveedorConRucInvalido() {
+        InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
+        InventarioUseCase useCase = new InventarioUseCase(outputPort);
+        Proveedor proveedor = Proveedor.builder()
+                .ruc("12345678901")
+                .razonsocial("Distribuidora")
+                .telefono("123456789")
+                .email("ventas@distribuidora.pe")
+                .build();
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> useCase.registrarProveedor(proveedor));
+
+        assertEquals("Error: ingresa un RUC comercial válido.", error.getMessage());
+        verify(outputPort, never()).guardarProveedor(any());
     }
 
     @Test
@@ -271,6 +304,35 @@ class InventarioUseCaseTest {
     }
 
     @Test
+    void rechazaUnLoteConCantidadCero() {
+        InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
+        InventarioUseCase useCase = new InventarioUseCase(outputPort);
+        Lote lote = loteValido(null);
+        lote.setCantidad(0);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> useCase.ingresarLote(lote, TECNICA));
+
+        assertEquals("La cantidad del lote debe ser mayor a cero.", error.getMessage());
+        verify(outputPort, never()).guardarLote(any());
+    }
+
+    @Test
+    void rechazaUnLoteConPrecioDeVentaCero() {
+        InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
+        InventarioUseCase useCase = new InventarioUseCase(outputPort);
+        Lote lote = loteValido(null);
+        lote.setPrecioVenta(BigDecimal.ZERO);
+        when(outputPort.buscarProductoPorId(1L)).thenReturn(Optional.of(productoValido(1L)));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> useCase.ingresarLote(lote, TECNICA));
+
+        assertEquals("El precio por unidad debe ser mayor a cero.", error.getMessage());
+        verify(outputPort, never()).guardarLote(any());
+    }
+
+    @Test
     void rechazaUnLoteConPrecioDeVentaNegativo() {
         InventarioOutputPort outputPort = mock(InventarioOutputPort.class);
         InventarioUseCase useCase = new InventarioUseCase(outputPort);
@@ -279,7 +341,7 @@ class InventarioUseCaseTest {
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> useCase.ingresarLote(lote, TECNICA));
 
-        assertEquals("El precio por unidad debe ser cero o mayor.", error.getMessage());
+        assertEquals("El precio por unidad debe ser mayor a cero.", error.getMessage());
         verify(outputPort, never()).guardarLote(any());
     }
 

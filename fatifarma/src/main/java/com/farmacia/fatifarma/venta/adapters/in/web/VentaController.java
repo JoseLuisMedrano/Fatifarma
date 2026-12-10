@@ -1,10 +1,13 @@
 package com.farmacia.fatifarma.venta.adapters.in.web;
 
+import com.farmacia.fatifarma.auditoria.application.AuditoriaContexto;
 import com.farmacia.fatifarma.seguridad.domain.model.AccesoDenegadoException;
 import com.farmacia.fatifarma.seguridad.domain.model.Actor;
+import com.farmacia.fatifarma.venta.domain.model.EtapaVenta;
 import com.farmacia.fatifarma.venta.domain.model.Venta;
 import com.farmacia.fatifarma.venta.ports.in.VentasInputPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,26 +37,49 @@ public class VentaController {
     @PostMapping(consumes = {"multipart/form-data"})
     public ResponseEntity<?> registrarVenta(@RequestPart("venta") String ventaJson,
                                              @RequestPart(value = "recetaArchivo", required = false) MultipartFile recetaArchivo,
-                                             Actor actor) {
+                                             Actor actor,
+                                             HttpServletRequest request) {
         try {
             Venta venta = objectMapper.readValue(ventaJson, Venta.class);
+            AuditoriaContexto.registrarEtapa(
+                    request, EtapaVenta.SOLICITUD_RECIBIDA, "COMPLETADA");
+            if (venta.getComprobante() != null) {
+                String tipo = venta.getComprobante().getTipoComprobante();
+                if ("BOLETA".equalsIgnoreCase(tipo) || "FACTURA".equalsIgnoreCase(tipo)) {
+                    AuditoriaContexto.tipoComprobante(request, tipo.toUpperCase());
+                }
+            }
             if (recetaArchivo != null && !recetaArchivo.isEmpty()) {
                 // Aquí podrías guardar el archivo y asociarlo a la venta/receta
                 // Por ahora solo validamos que existe
                 LOG.info("Receta adjunta recibida: {}", recetaArchivo.getOriginalFilename());
             }
-            Venta nuevaVenta = ventasInputPort.registrarVenta(venta, actor);
+            Venta nuevaVenta = ventasInputPort.registrarVenta(
+                    venta,
+                    actor,
+                    etapa -> AuditoriaContexto.registrarEtapa(request, etapa, "COMPLETADA"));
+            AuditoriaContexto.referenciaId(request, nuevaVenta.getId());
+            AuditoriaContexto.registrarEtapa(
+                    request, EtapaVenta.EMISION_COMPLETADA, "COMPLETADA");
             return ResponseEntity.status(HttpStatus.CREATED).body(nuevaVenta);
         } catch (AccesoDenegadoException e) {
+            registrarRechazo(request);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
+            registrarRechazo(request);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         } catch (IllegalStateException e) {
+            registrarRechazo(request);
             return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(e.getMessage());
         } catch (Exception e) {
+            registrarRechazo(request);
             LOG.error("Error inesperado al registrar una venta", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ERROR_INTERNO);
         }
+    }
+
+    private void registrarRechazo(HttpServletRequest request) {
+        AuditoriaContexto.registrarEtapa(request, EtapaVenta.EMISION_RECHAZADA, "ERROR");
     }
 
     // EndPoint 2: Buscar una venta específica por ID

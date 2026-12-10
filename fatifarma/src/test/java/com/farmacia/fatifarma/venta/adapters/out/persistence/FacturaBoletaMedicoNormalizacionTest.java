@@ -35,7 +35,7 @@ class FacturaBoletaMedicoNormalizacionTest {
         FacturaEntity factura = FacturaEntity.builder()
                 .comprobanteId(comprobante.getId())
                 .comprobante(comprobante)
-                .ruc("20512345678")
+                .ruc("20100070970")
                 .razonSocial("DISTRIBUIDORA FARMA S.A.")
                 .build();
         entityManager.persist(factura);
@@ -44,7 +44,7 @@ class FacturaBoletaMedicoNormalizacionTest {
 
         FacturaEntity guardada = entityManager.find(FacturaEntity.class, factura.getComprobanteId());
         assertNotNull(guardada, "La factura debe existir en la tabla facturas");
-        assertEquals("20512345678", guardada.getRuc());
+        assertEquals("20100070970", guardada.getRuc());
         assertEquals("DISTRIBUIDORA FARMA S.A.", guardada.getRazonSocial());
         assertNull(entityManager.find(BoletaEntity.class, factura.getComprobanteId()),
                 "Una factura no debe tener fila en boletas");

@@ -9,6 +9,7 @@ import com.farmacia.fatifarma.inventario.ports.in.InventarioInputPort;
 import com.farmacia.fatifarma.inventario.ports.out.InventarioOutputPort;
 import com.farmacia.fatifarma.seguridad.domain.model.AccesoDenegadoException;
 import com.farmacia.fatifarma.seguridad.domain.model.Actor;
+import com.farmacia.fatifarma.shared.validation.DocumentoPeruano;
 
 import java.util.List;
 import java.math.BigDecimal;
@@ -30,8 +31,8 @@ public class InventarioUseCase implements InventarioInputPort {
         proveedor.setRazonsocial(exigirTexto(proveedor.getRazonsocial(), "La razón social", 255));
         proveedor.setTelefono(exigirTexto(proveedor.getTelefono(), "El teléfono", 20));
         proveedor.setEmail(exigirTexto(proveedor.getEmail(), "El correo", 255));
-        if (!proveedor.getRuc().matches("[0-9]{11}")) {
-            throw new IllegalArgumentException("Error: El RUC comercial del proveedor debe tener exactamente 11 dígitos.");
+        if (!DocumentoPeruano.esRucValido(proveedor.getRuc())) {
+            throw new IllegalArgumentException("Error: ingresa un RUC comercial válido.");
         }
         if (!proveedor.getEmail().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
             throw new IllegalArgumentException("Ingresa un correo válido para el proveedor.");
@@ -185,6 +186,9 @@ public class InventarioUseCase implements InventarioInputPort {
         if (lote.getFechaVencimiento() == null) {
             throw new IllegalArgumentException("La fecha de vencimiento es obligatoria.");
         }
+        if (lote.getFechaVencimiento().isBefore(java.time.LocalDate.now())) {
+            throw new IllegalArgumentException("No se puede registrar un lote con fecha de vencimiento vencida.");
+        }
     }
 
     private BigDecimal validarPrecio(BigDecimal precio, String campo, boolean obligatorio) {
@@ -194,8 +198,11 @@ public class InventarioUseCase implements InventarioInputPort {
             }
             return null;
         }
-        if (precio.signum() < 0) {
-            throw new IllegalArgumentException(campo + " debe ser cero o mayor.");
+        if (obligatorio && precio.signum() <= 0) {
+            throw new IllegalArgumentException(campo + " debe ser mayor a cero.");
+        }
+        if (!obligatorio && precio.signum() <= 0) {
+            throw new IllegalArgumentException(campo + " debe ser mayor a cero.");
         }
         try {
             return precio.setScale(2, RoundingMode.UNNECESSARY);

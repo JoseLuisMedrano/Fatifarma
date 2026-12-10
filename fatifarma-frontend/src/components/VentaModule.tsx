@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { normalizarFechaVenta } from '../services/fechaVenta';
+import { esCarnetExtranjeriaValido, esDniValido, esRucValido } from '../services/validacionesDocumentos';
+import { descargarComprobantePdf, type VentaComprobantePdf } from '../services/comprobantePdf';
 
 type PresentacionVenta = 'UNIDAD' | 'BLISTER' | 'CAJA';
 type TipoVenta = 'SIN_RECETA' | 'CON_RECETA';
@@ -43,12 +45,14 @@ interface ItemCarrito {
   codigoLote: string;
 }
 
-interface VentaRegistrada {
-  fechaVenta?: string | number[];
-  total?: number;
-  Total?: number;
-  metodoPago?: string;
-  detalles?: Array<{ cantidad?: number; unidadesPorPresentacion?: number; precioUnitario?: number }>;
+interface VentaRegistrada extends VentaComprobantePdf {
+  detalles?: Array<{
+    cantidad?: number;
+    unidadesPorPresentacion?: number;
+    precioUnitario?: number;
+    productoNombre?: string;
+    presentacionVenta?: string;
+  }>;
 }
 
 interface VentaModuleProps {
@@ -108,6 +112,7 @@ const VentaModule: React.FC<VentaModuleProps> = ({
   const [receta, setReceta] = useState({ numero: '', medico: '', tipoColegiatura: 'CMP', colegiatura: '', rne: '', fechaEmision: fechaLocal(), fechaVigencia: '', archivo: null as File | null });
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
   const [ventas, setVentas] = useState<VentaRegistrada[]>([]);
+  const [ventaComprobante, setVentaComprobante] = useState<VentaRegistrada | null>(null);
   const [cargandoLotes, setCargandoLotes] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState('');
@@ -207,6 +212,23 @@ const VentaModule: React.FC<VentaModuleProps> = ({
       setError('La sesión no incluye el ID del usuario. Cierra sesión e ingresa nuevamente.');
       return;
     }
+    const numeroDocumento = cliente.numeroDocumento.trim();
+    if (cliente.tipoDocumento === 'DNI' && !esDniValido(numeroDocumento)) {
+      setError('El DNI debe contener exactamente 8 dígitos.');
+      return;
+    }
+    if (cliente.tipoDocumento === 'RUC' && !esRucValido(numeroDocumento)) {
+      setError('El RUC no es válido; revisa sus 11 dígitos.');
+      return;
+    }
+    if (cliente.tipoDocumento === 'CE' && !esCarnetExtranjeriaValido(numeroDocumento)) {
+      setError('El carné de extranjería debe tener entre 9 y 12 caracteres alfanuméricos.');
+      return;
+    }
+    if (tipoComprobante === 'FACTURA' && !esRucValido(datosFactura.ruc.trim())) {
+      setError('Ingresa un RUC válido para la factura.');
+      return;
+    }
     if (carrito.length === 0) {
       setError('Agrega al menos un producto al carrito.');
       return;
@@ -259,10 +281,12 @@ const VentaModule: React.FC<VentaModuleProps> = ({
       formData.append('recetaArchivo', receta.archivo);
     }
 
+    setVentaComprobante(null);
     setGuardando(true);
     try {
-      const response = await axios.post('/api/v1/ventas', formData, { headers: headers(), withCredentials: true });
-      setMensaje(`Venta ${response.data?.id ? `#${response.data.id} ` : ''}registrada y comprobante emitido.`);
+      const response = await axios.post<VentaRegistrada>('/api/v1/ventas', formData, { headers: headers(), withCredentials: true });
+      setVentaComprobante(response.data);
+      setMensaje(`Venta ${response.data?.id ? `#${response.data.id} ` : ''}registrada. Ya puedes descargar el comprobante.`);
       setCarrito([]);
       await cargarLotesSucursal(sucursalId);
       await cargarResumenDia();
@@ -275,6 +299,17 @@ const VentaModule: React.FC<VentaModuleProps> = ({
       setError(submitError.response?.data?.message || JSON.stringify(submitError.response?.data) || 'No se pudo registrar la venta. Verifica stock, lote y datos del comprobante.');
     } finally {
       setGuardando(false);
+    }
+  };
+
+  const descargarComprobante = async () => {
+    if (!ventaComprobante) return;
+    setError('');
+    try {
+      await descargarComprobantePdf(ventaComprobante);
+    } catch (error) {
+      console.error('No se pudo generar el PDF del comprobante.', error);
+      setError('La venta se guardó, pero no se pudo generar el PDF. Intenta descargarlo desde el historial.');
     }
   };
 
@@ -326,14 +361,15 @@ const VentaModule: React.FC<VentaModuleProps> = ({
             {loteSeleccionado && <p className={`sale-stock-note ${hayStockParaLinea ? '' : 'is-insufficient'}`}>Disponible: {loteSeleccionado.cantidad} {productoSeleccionado?.unidadStock || 'unidades'} base · se descontarán {unidadesBaseNecesarias}.</p>}
             <div className="sale-customer-grid">
               <label>Tipo de documento<select required value={cliente.tipoDocumento} onChange={(event) => setCliente({ ...cliente, tipoDocumento: event.target.value })}><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="RUC">RUC</option></select></label>
-              <label>Número de documento<input required value={cliente.numeroDocumento} onChange={(event) => setCliente({ ...cliente, numeroDocumento: event.target.value })} /></label>
+              <label>Número de documento<input required inputMode={cliente.tipoDocumento === 'CE' ? 'text' : 'numeric'} maxLength={cliente.tipoDocumento === 'DNI' ? 8 : cliente.tipoDocumento === 'RUC' ? 11 : 12} pattern={cliente.tipoDocumento === 'DNI' ? '[0-9]{8}' : cliente.tipoDocumento === 'RUC' ? '(10|15|17|20)[0-9]{9}' : '[A-Za-z0-9]{9,12}'} value={cliente.numeroDocumento} onChange={(event) => setCliente({ ...cliente, numeroDocumento: cliente.tipoDocumento === 'CE' ? event.target.value.toUpperCase() : event.target.value.replace(/[^0-9]/g, '') })} /></label>
               <label className="sale-customer-name">Nombre completo<input required value={cliente.nombreCompleto} onChange={(event) => setCliente({ ...cliente, nombreCompleto: event.target.value })} /></label>
               <label>Comprobante<select required value={tipoComprobante} onChange={(event) => setTipoComprobante(event.target.value as TipoComprobante)}><option value="BOLETA">Boleta</option><option value="FACTURA">Factura</option></select></label>
-              {tipoComprobante === 'FACTURA' && <><label>RUC de factura<input required maxLength={11} pattern="[0-9]{11}" value={datosFactura.ruc} onChange={(event) => setDatosFactura({ ...datosFactura, ruc: event.target.value })} /></label><label>Razón social<input required value={datosFactura.razonSocial} onChange={(event) => setDatosFactura({ ...datosFactura, razonSocial: event.target.value })} /></label></>}
+              {tipoComprobante === 'FACTURA' && <><label>RUC de factura<input required inputMode="numeric" maxLength={11} pattern="(10|15|17|20)[0-9]{9}" value={datosFactura.ruc} onChange={(event) => setDatosFactura({ ...datosFactura, ruc: event.target.value.replace(/[^0-9]/g, '') })} /></label><label>Razón social<input required value={datosFactura.razonSocial} onChange={(event) => setDatosFactura({ ...datosFactura, razonSocial: event.target.value })} /></label></>}
             </div>
             {tipoVenta === 'CON_RECETA' && <div className="sale-prescription-grid"><div className="sale-section-label"><span className="panel-kicker">Control regulatorio</span><strong>Datos de receta médica</strong></div><label>Número de receta<input required value={receta.numero} onChange={(event) => setReceta({ ...receta, numero: event.target.value })} /></label><label>Médico<input required value={receta.medico} onChange={(event) => setReceta({ ...receta, medico: event.target.value })} /></label><label>Colegiatura<select value={receta.tipoColegiatura} onChange={(event) => setReceta({ ...receta, tipoColegiatura: event.target.value })}><option value="CMP">CMP</option><option value="COP">COP</option></select></label><label>Número de colegiatura<input required value={receta.colegiatura} onChange={(event) => setReceta({ ...receta, colegiatura: event.target.value })} /></label><label>RNE<input value={receta.rne} onChange={(event) => setReceta({ ...receta, rne: event.target.value })} /></label><label>Emisión<input required type="date" value={receta.fechaEmision} onChange={(event) => setReceta({ ...receta, fechaEmision: event.target.value })} /></label><label>Vigencia<input type="date" value={receta.fechaVigencia} onChange={(event) => setReceta({ ...receta, fechaVigencia: event.target.value })} /></label><label>Adjuntar receta<input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(event) => setReceta({ ...receta, archivo: event.target.files?.[0] || null })} />{receta.archivo && <span className="file-name">{receta.archivo.name}</span>}</label></div>}
             {error && <div className="sale-feedback sale-feedback-error" role="alert">{error}</div>}
             {mensaje && <div className="sale-feedback sale-feedback-success" role="status">{mensaje}</div>}
+            {ventaComprobante && <button className="sale-submit-button sale-download-button" type="button" onClick={() => void descargarComprobante()}>Descargar {ventaComprobante.comprobante?.tipoComprobante?.toLowerCase() || 'comprobante'} PDF</button>}
             <div className="sale-form-actions"><button className="sale-add-button" type="button" disabled={!hayStockParaLinea} onClick={agregarAlCarrito}>Agregar al carrito</button><span>Total carrito <strong>{soles(totalCarrito)}</strong></span><button className="sale-submit-button" type="submit" disabled={guardando || carrito.length === 0}>{guardando ? 'Registrando…' : `Generar ${tipoComprobante === 'BOLETA' ? 'boleta' : 'factura'}`}</button></div>
           </form>
 

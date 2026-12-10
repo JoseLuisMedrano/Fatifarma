@@ -11,6 +11,10 @@ services:
         value: prod
       - key: FATIFARMA_JWT_SECRET
         sync: false
+      - key: FATIFARMA_JWT_EXPIRATION_MS
+        value: 14400000
+      - key: FATIFARMA_COOKIE_SECURE
+        value: true
       - key: PGHOST
         fromDatabase:
           name: fatifarma-db

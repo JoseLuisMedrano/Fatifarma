@@ -78,7 +78,7 @@ class VentaRegistroTest {
         Venta venta = registrar("F010-REGISTRO", "FACTURA", lote, 1);
 
         assertNotNull(venta.getId());
-        assertEquals("20512345678", venta.getComprobante().getRucFactura());
+        assertEquals("20100070970", venta.getComprobante().getRucFactura());
         assertEquals("DISTRIBUIDORA FARMA S.A.", venta.getComprobante().getRazonSocialFactura());
 
         entityManager.flush();
@@ -86,7 +86,7 @@ class VentaRegistroTest {
 
         FacturaEntity factura = entityManager.find(FacturaEntity.class, venta.getComprobante().getId());
         assertNotNull(factura, "La factura debe tener su detalle");
-        assertEquals("20512345678", factura.getRuc());
+        assertEquals("20100070970", factura.getRuc());
     }
 
     @Test
@@ -107,13 +107,13 @@ class VentaRegistroTest {
                 .sucursal(Sucursal.builder().id(lote.getSucursal().getId()).build())
                 .cliente(Cliente.builder()
                         .tipoDocumento("DNI")
-                        .numeroDocumento(serieNumero)
+                        .numeroDocumento("70000001")
                         .nombreCompleto("Cliente " + serieNumero)
                         .build())
                 .comprobante(Comprobante.builder()
                         .tipoComprobante(tipo)
                         .serieNumero(serieNumero)
-                        .rucFactura("FACTURA".equals(tipo) ? "20512345678" : null)
+                        .rucFactura("FACTURA".equals(tipo) ? "20100070970" : null)
                         .razonSocialFactura("FACTURA".equals(tipo) ? "DISTRIBUIDORA FARMA S.A." : null)
                         .build())
                 .detalles(List.of(DetalleVenta.builder()

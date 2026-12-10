@@ -33,14 +33,14 @@ class VentaComprobanteDetalleTest {
         entityManager.persist(FacturaEntity.builder()
                 .comprobanteId(venta.getComprobante().getId())
                 .comprobante(venta.getComprobante())
-                .ruc("20512345678")
+                .ruc("20100070970")
                 .razonSocial("DISTRIBUIDORA FARMA S.A.")
                 .build());
         entityManager.flush();
         entityManager.clear();
 
         Venta leida = Ventasmapper.toDomain(entityManager.find(VentaEntity.class, venta.getId()));
-        assertEquals("20512345678", leida.getComprobante().getRucFactura());
+        assertEquals("20100070970", leida.getComprobante().getRucFactura());
         assertEquals("DISTRIBUIDORA FARMA S.A.", leida.getComprobante().getRazonSocialFactura());
     }
 
@@ -90,7 +90,7 @@ class VentaComprobanteDetalleTest {
     private VentaEntity guardarVenta(String serieNumero, String tipo) {
         ClienteEntity cliente = ClienteEntity.builder()
                 .tipoDocumento("DNI")
-                .numeroDocumento(serieNumero)
+                .numeroDocumento("70000001")
                 .nombreCompleto("Cliente " + serieNumero)
                 .build();
         ComprobanteEntity comprobante = ComprobanteEntity.builder()

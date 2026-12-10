@@ -25,6 +25,45 @@ class VentasUseCasePreciosTest {
     private static final Actor PROPIETARIO = new Actor(1L, "propietario@fatifarma.pe", "PROPIETARIO");
 
     @Test
+    void rechazaDniQueNoTieneOchoDigitos() {
+        VentasOutputPort puerto = mock(VentasOutputPort.class);
+        Venta venta = venta(DetalleVenta.builder()
+                .loteId(8L)
+                .productoNombre("Medicamento")
+                .cantidad(1)
+                .precioUnitario(new BigDecimal("1.00"))
+                .presentacionVenta("UNIDAD")
+                .unidadesPorPresentacion(1)
+                .build());
+        venta.getCliente().setNumeroDocumento("1234");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> new VentasUseCase(puerto).registrarVenta(venta, PROPIETARIO));
+
+        assertEquals("El DNI debe contener exactamente 8 dígitos.", error.getMessage());
+    }
+
+    @Test
+    void rechazaRucConDigitoVerificadorIncorrecto() {
+        VentasOutputPort puerto = mock(VentasOutputPort.class);
+        Venta venta = venta(DetalleVenta.builder()
+                .loteId(8L)
+                .productoNombre("Medicamento")
+                .cantidad(1)
+                .precioUnitario(new BigDecimal("1.00"))
+                .presentacionVenta("UNIDAD")
+                .unidadesPorPresentacion(1)
+                .build());
+        venta.getCliente().setTipoDocumento("RUC");
+        venta.getCliente().setNumeroDocumento("20100070971");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> new VentasUseCase(puerto).registrarVenta(venta, PROPIETARIO));
+
+        assertEquals("El RUC no es válido; revisa sus 11 dígitos.", error.getMessage());
+    }
+
+    @Test
     void usaPrecioDelLoteYCalculaTotalDecimalExacto() {
         VentasOutputPort puerto = mock(VentasOutputPort.class);
         when(puerto.precioPorPresentacion(8L, "BLISTER")).thenReturn(Optional.of(new BigDecimal("1.01")));

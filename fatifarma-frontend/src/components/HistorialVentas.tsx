@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { normalizarFechaVenta } from '../services/fechaVenta';
+import { descargarComprobantePdf, type VentaComprobantePdf } from '../services/comprobantePdf';
 
 interface DetalleVentaHistorial {
   cantidad?: number;
@@ -22,18 +23,13 @@ interface RecetaHistorial {
 interface ComprobanteHistorial {
   tipoComprobante?: string;
   serieNumero?: string;
+  rucFactura?: string;
+  razonSocialFactura?: string;
 }
 
-interface VentaHistorial {
-  id?: number;
-  fechaVenta?: string | number[];
-  total?: number;
-  Total?: number;
+interface VentaHistorial extends VentaComprobantePdf {
   tipoVenta?: string;
-  metodoPago?: string;
   usuario?: { id?: number; rol?: { nombrerol?: string }; nombre?: string; email?: string };
-  sucursal?: { id?: number; nombreSucursal?: string };
-  cliente?: { tipoDocumento?: string; numeroDocumento?: string; nombreCompleto?: string };
   receta?: RecetaHistorial | null;
   comprobante?: ComprobanteHistorial;
   detalles?: DetalleVentaHistorial[];
@@ -62,6 +58,7 @@ const HistorialVentas: React.FC = () => {
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [adjuntandoId, setAdjuntandoId] = useState<number | null>(null);
+  const [descargandoId, setDescargandoId] = useState<number | null>(null);
   const [vistaPrevia, setVistaPrevia] = useState<string | null>(null);
   const archivoInputRef = useRef<HTMLInputElement>(null);
 
@@ -116,6 +113,25 @@ const HistorialVentas: React.FC = () => {
   const abrirVista = (base64?: string | null) => {
     if (base64) {
       setVistaPrevia(base64);
+    }
+  };
+
+  const descargarComprobante = async (venta: VentaHistorial) => {
+    if (!venta.comprobante?.tipoComprobante) {
+      setError('Esta venta no tiene un comprobante disponible para descargar.');
+      return;
+    }
+    setError('');
+    setMensaje('');
+    setDescargandoId(venta.id ?? null);
+    try {
+      await descargarComprobantePdf(venta);
+      setMensaje(`Se descargó el comprobante ${venta.comprobante.serieNumero || ''}.`);
+    } catch (downloadError) {
+      console.error('No se pudo generar el PDF del comprobante.', downloadError);
+      setError('No se pudo generar el PDF del comprobante.');
+    } finally {
+      setDescargandoId(null);
     }
   };
 
@@ -234,17 +250,25 @@ const HistorialVentas: React.FC = () => {
                   <td>{soles(Number(venta.total ?? venta.Total ?? 0))}</td>
                   <td>{venta.metodoPago || '—'}</td>
                   <td>
-                    {venta.tipoVenta === 'CON_RECETA' && venta.receta?.recetaFotocopiadaBase64 ? (
+                    <div className="historial-receta-celda">
+                      {venta.tipoVenta === 'CON_RECETA' && venta.receta?.recetaFotocopiadaBase64 && (
+                        <button
+                          className="historial-ver-btn"
+                          type="button"
+                          onClick={() => abrirVista(venta.receta?.recetaFotocopiadaBase64)}
+                        >
+                          Ver copia
+                        </button>
+                      )}
                       <button
                         className="historial-ver-btn"
                         type="button"
-                        onClick={() => abrirVista(venta.receta?.recetaFotocopiadaBase64)}
+                        disabled={descargandoId === venta.id}
+                        onClick={() => void descargarComprobante(venta)}
                       >
-                        Ver copia
+                        {descargandoId === venta.id ? 'Generando…' : 'Descargar PDF'}
                       </button>
-                    ) : (
-                      <span className="historial-sin-accion">—</span>
-                    )}
+                    </div>
                   </td>
                 </tr>
               ))}

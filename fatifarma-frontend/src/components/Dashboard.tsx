@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import axios from 'axios';
 import '../styles/dashboard.css';
 import { normalizarFechaVenta } from '../services/fechaVenta';
+import { esRucValido } from '../services/validacionesDocumentos';
 
 const ReportCharts = lazy(() => import('./ReportCharts'));
 const VentaModule = lazy(() => import('./VentaModule'));
@@ -113,7 +114,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const esPropietaria = rol === 'PROPIETARIO';
   const esFarmaceutico = rol === 'FARMACEUTICO';
   const esTecnica = rol === 'TECNICA';
-  const puedeVender = esPropietaria || esTecnica;
+  const puedeVender = esPropietaria || esFarmaceutico || esTecnica;
   const puedeVerReportes = esPropietaria || esFarmaceutico;
   const puedeVerAlertas = esPropietaria || esFarmaceutico;
 
@@ -485,6 +486,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       setMensajeProducto('El RUC debe contener exactamente 11 dígitos.');
       return;
     }
+    if (!esRucValido(proveedorForm.ruc.trim())) {
+      setMensajeProducto('Ingresa un RUC válido de 11 dígitos.');
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(proveedorForm.email.trim())) {
       setMensajeProducto('Ingresa un correo válido para el proveedor.');
       return;
@@ -517,6 +522,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
     if ([loteForm.cantidad, loteForm.precioVenta, loteForm.precioBlister, loteForm.precioCaja].some(esNegativo)) {
       setMensajeProducto('La cantidad y los precios del lote no pueden ser negativos.');
+      return;
+    }
+    if (Number(loteForm.cantidad) <= 0) {
+      setMensajeProducto('La cantidad del lote debe ser mayor a cero.');
+      return;
+    }
+    if (Number(loteForm.precioVenta) <= 0
+      || (loteForm.precioBlister.trim() && Number(loteForm.precioBlister) <= 0)
+      || (loteForm.precioCaja.trim() && Number(loteForm.precioCaja) <= 0)) {
+      setMensajeProducto('Los precios del lote deben ser mayores a cero.');
       return;
     }
     if ([loteForm.precioVenta, loteForm.precioBlister, loteForm.precioCaja].some((precio) => precio.trim() && !/^\d+(\.\d{1,2})?$/.test(precio.trim()))) {
@@ -716,7 +731,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span className="item-icon">🏠</span> Inicio
           </button>
           
-          {(esPropietaria || esFarmaceutico) && (
+          {esPropietaria && (
             <button className={`menu-nav-item ${activeTab === 'inventario' ? 'active-tab' : ''}`} onClick={entrarInventario}>
               <span className="item-icon">💊</span> Inventario
             </button>
@@ -855,9 +870,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <label>Cantidad en {productoLote?.unidadStock || 'unidad mínima'}<input required type="number" min="1" step="1" value={loteForm.cantidad} onChange={(event) => setLoteForm({ ...loteForm, cantidad: event.target.value })} /></label>
                   </div>
                   <div className="form-column">
-                    <label>Precio por {productoLote?.unidadStock || 'unidad'}<input required type="number" min="0" step="0.01" value={loteForm.precioVenta} onChange={(event) => setLoteForm({ ...loteForm, precioVenta: event.target.value })} /></label>
-                    {productoLote?.unidadesPorBlister && <label>Precio por blíster ({productoLote.unidadesPorBlister} unidades)<input required type="number" min="0" step="0.01" value={loteForm.precioBlister} onChange={(event) => setLoteForm({ ...loteForm, precioBlister: event.target.value })} /></label>}
-                    {productoLote?.unidadesPorCaja && <label>Precio por caja ({productoLote.unidadesPorCaja} unidades)<input required type="number" min="0" step="0.01" value={loteForm.precioCaja} onChange={(event) => setLoteForm({ ...loteForm, precioCaja: event.target.value })} /></label>}
+                    <label>Precio por {productoLote?.unidadStock || 'unidad'}<input required type="number" min="0.01" step="0.01" value={loteForm.precioVenta} onChange={(event) => setLoteForm({ ...loteForm, precioVenta: event.target.value })} /></label>
+                    {productoLote?.unidadesPorBlister && <label>Precio por blíster ({productoLote.unidadesPorBlister} unidades)<input required type="number" min="0.01" step="0.01" value={loteForm.precioBlister} onChange={(event) => setLoteForm({ ...loteForm, precioBlister: event.target.value })} /></label>}
+                    {productoLote?.unidadesPorCaja && <label>Precio por caja ({productoLote.unidadesPorCaja} unidades)<input required type="number" min="0.01" step="0.01" value={loteForm.precioCaja} onChange={(event) => setLoteForm({ ...loteForm, precioCaja: event.target.value })} /></label>}
                     <label>Vencimiento<input required type="date" value={loteForm.fechaVencimiento} onChange={(event) => setLoteForm({ ...loteForm, fechaVencimiento: event.target.value })} /></label>
                     <label>Ubicación anaquel<input value={loteForm.ubicacionAnaquel} onChange={(event) => setLoteForm({ ...loteForm, ubicacionAnaquel: event.target.value })} placeholder="Ej. Pasillo 3" /></label>
                     <button className="primary-inventory-button form-submit" type="submit">{loteEditando ? 'Guardar lote' : 'Registrar lote'}</button>
